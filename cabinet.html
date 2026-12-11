@@ -1,0 +1,376 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<script>try{var t=localStorage.getItem("nr-theme");if(!t&&/SamsungBrowser/i.test(navigator.userAgent))t="dark";if(t==="dark"||t==="light")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+<meta name="robots" content="noindex">
+<title>Кабинет работодателя · New.работа</title>
+<meta name="theme-color" content="#2F86F5">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="stylesheet" href="style.css?v=14">
+<style>
+.cab{display:flex;flex-direction:column;gap:12px;margin-top:14px}
+.cab .vac h3{margin:0 0 4px;font-size:18px}
+.st{display:inline-block;font-size:12.5px;font-weight:600;padding:3px 10px;border-radius:999px;background:var(--chip)}
+.st.approved{background:color-mix(in srgb,var(--good) 18%,transparent);color:var(--good)}
+.st.pending{background:var(--mark);color:var(--mark-ink)}
+.st.rejected,.st.closed{background:color-mix(in srgb,var(--danger) 15%,transparent);color:var(--danger)}
+.nums{display:flex;gap:18px;flex-wrap:wrap;margin:10px 0;color:var(--muted);font-size:14px}.nums b{color:var(--ink);font-size:18px;display:block}
+.acts{display:flex;gap:8px;flex-wrap:wrap}
+.addlink{display:flex;gap:8px;flex-wrap:wrap}.addlink input{flex:1 1 220px;min-width:0}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 4px}
+.me{display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:space-between}
+.app h3{margin:0 0 2px;font-size:17px}.app .msg{white-space:pre-line;margin:8px 0}
+.st.new{background:var(--mark);color:var(--mark-ink)}.st.accepted{background:color-mix(in srgb,var(--good) 18%,transparent);color:var(--good)}
+.sgn{margin:8px 0 0;padding-left:18px}.sgn li{margin:4px 0}
+.badge{display:inline-block;min-width:18px;padding:0 6px;border-radius:999px;background:var(--danger);color:#fff;font-size:12px;margin-left:4px}
+</style>
+</head>
+<body>
+<header class="mininav"><div class="wrap"><a class="home" href="./"><img src="logo.png?v=2" alt="">New.работа</a><a href="./">← Вакансии</a></div></header>
+<main class="wrap page">
+  <h1>Кабинет работодателя</h1>
+  <a class="biz-strip" href="business.html#shift" style="text-decoration:none"><span>⚡ <b>Нужен человек на смену?</b> Закажите «Смену под ключ»: найдём, подтвердим выход, заменим бесплатно.</span><span class="go">Заказать →</span></a>
+  <div id="acc"></div>
+  <div class="tabs" id="tabs" hidden>
+    <button class="chip" type="button" data-t="vac" aria-pressed="true">Вакансии</button>
+    <button class="chip" type="button" data-t="apps">Анкеты</button>
+    <button class="chip" type="button" data-t="shifts">Смены и записи</button>
+  </div>
+  <div class="cab" id="cab"></div>
+  <div class="panel" style="margin-top:18px">
+    <h2 style="margin-top:0">Открыть вакансию по ссылке</h2>
+    <form class="addlink" id="addForm"><input id="addInput" type="text" placeholder="Вставь личную ссылку на вакансию" autocomplete="off"><button class="btn btn-primary" type="submit">Открыть</button></form>
+    <p class="hint">Ссылку потерял? Войди через Telegram — все вакансии, привязанные к аккаунту, будут здесь. Или напиши нам через «О проекте».</p>
+  </div>
+  <p style="margin-top:20px"><a class="btn btn-mark" href="./#add">＋ Разместить ещё вакансию</a></p>
+</main>
+<footer class="foot"><div class="wrap"><span>© 2026 New.работа<span id="support"></span></span><span><a href="about.html#rules" style="color:var(--muted)">Правила размещения</a> · <a href="privacy.html" style="color:var(--muted)">Персональные данные</a></span></div></footer>
+<div class="toast" id="toast" hidden></div>
+<script src="vendor/supabase.js?v=1"></script>
+<script src="config.js?v=2"></script>
+<script src="common.js?v=6"></script>
+<script src="geo.js"></script>
+<script>
+(function(){
+  const {sb,el,toast}=NR; const cab=document.getElementById("cab");
+  const ls={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+  const ST={pending:"на проверке",approved:"на сайте",rejected:"отклонена модератором",closed:"закрыта"};
+  const TYPES=["Подработка","Стажировка","Частичная","Полная","Разовая","Проект","Волонтёрство"];
+  function parse(s){const m=String(s||"").match(/v=([0-9a-f-]{36})\.([0-9a-f]{32,})/i);return m?{id:m[1],k:m[2]}:null}
+  function remember(id,k,t){const my=ls.get("nr-my",[]).filter(x=>x.id!==id);my.unshift({id,k,t:t||"",at:Date.now()});ls.set("nr-my",my.slice(0,30))}
+  const fromHash=parse(location.hash); if(fromHash){remember(fromHash.id,fromHash.k);history.replaceState(null,"",location.pathname)}
+  document.getElementById("addForm").addEventListener("submit",e=>{e.preventDefault();const p=parse(document.getElementById("addInput").value);if(!p){toast("Это не похоже на личную ссылку");return}remember(p.id,p.k);document.getElementById("addInput").value="";render()});
+
+  // ═════════ вход через Telegram ═════════
+  const acc=document.getElementById("acc"), tabsEl=document.getElementById("tabs");
+  let T=ls.get("nr-emp",""), ME=null, TAB=ls.get("nr-emp-tab","vac");
+  tabsEl.querySelectorAll("button").forEach(b=>b.onclick=()=>{TAB=b.dataset.t;ls.set("nr-emp-tab",TAB);render()});
+  function rnd(n){const a=new Uint8Array(n);crypto.getRandomValues(a);const c="ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";return Array.from(a,x=>c[x%c.length]).join("")}
+  async function login(btn){
+    const bot=(S.bot_username||"").replace(/^@/,"");
+    if(!bot){toast("Вход через Telegram скоро заработает");return}
+    const nonce=rnd(24);
+    const {error}=await sb.rpc("emp_login_start",{p_nonce:nonce});
+    if(error){toast(/function|schema/.test(error.message)?"Вход скоро заработает — модератор обновляет базу.":"Не получилось, попробуй ещё раз.");return}
+    const url="https://t.me/"+bot+"?start=login_"+nonce;
+    window.open(url,"_blank","noopener");
+    btn.disabled=true;btn.textContent="Жду подтверждения в Telegram…";
+    const hint=el("p","hint","Нажми «Старт» в боте. Если Telegram не открылся — ");const l=el("a",null,"открой ссылку");l.href=url;l.target="_blank";l.rel="noopener";hint.append(l,document.createTextNode("."));btn.after(hint);
+    for(let i=0;i<240;i++){await new Promise(r=>setTimeout(r,2500));
+      const {data}=await sb.rpc("emp_login_check",{p_nonce:nonce});
+      if(data){T=data;ls.set("nr-emp",T);
+        for(const it of ls.get("nr-my",[]))await sb.rpc("emp_claim",{t:T,vid:it.id,k:it.k}).then(()=>{},()=>{});
+        toast("Вошёл ✅");render();return}}
+    btn.disabled=false;btn.textContent="Войти через Telegram";hint.remove();toast("Время вышло, попробуй ещё раз");
+  }
+  async function account(){
+    acc.textContent="";
+    if(T){const {data}=await sb.rpc("emp_me",{t:T});ME=data&&data[0];if(!ME){T="";ls.set("nr-emp","")}}
+    if(!T){
+      const p=el("div","panel");p.append(el("h2",null,"Войти в кабинет"),el("p","hint","Через Telegram, без пароля: все вакансии, анкеты и смены — с любого устройства, а уведомления об откликах и отменах придут в бот."));
+      const b=el("button","btn btn-primary","Войти через Telegram");b.type="button";b.onclick=()=>login(b);p.append(b);
+      p.append(el("p","hint","Без входа здесь видны вакансии, размещённые с этого телефона или по личной ссылке."));acc.append(p);tabsEl.hidden=true;return false}
+    const box=el("div","panel me");const l=el("div");l.append(el("b",null,"👋 "+(ME.name||"Работодатель")+(ME.username?" (@"+ME.username+")":"")));
+    const ci=document.createElement("input");ci.type="text";ci.maxLength=60;ci.placeholder="Название компании";ci.value=ME.company||"";ci.style.marginTop="6px";
+    ci.onchange=()=>sb.rpc("emp_set_company",{t:T,p_company:ci.value}).then(()=>toast("Сохранено"));l.append(document.createElement("br"),ci);
+    const out=el("button","btn btn-ghost btn-sm","Выйти");out.type="button";out.onclick=async()=>{await sb.rpc("emp_logout",{t:T});T="";ls.set("nr-emp","");render()};
+    box.append(l,out);acc.append(box);tabsEl.hidden=false;
+    tabsEl.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.t===TAB)));
+    return true;
+  }
+
+  async function render(){
+    cab.textContent="";
+    if(!sb){cab.append(el("div","empty","Сайт не подключён к базе."));return}
+    const logged=await account();
+    if(logged&&TAB==="apps")return renderApps();
+    if(logged&&TAB==="shifts")return renderShifts();
+    if(logged){ // вакансии аккаунта: ключ управления берём из этого браузера или выпускаем новый
+      const {data:vs}=await sb.rpc("emp_vacancies",{t:T});
+      const my=ls.get("nr-my",[]);
+      for(const v of (vs||[])){if(!my.find(x=>x.id===v.id)){const {data:k}=await sb.rpc("emp_vacancy_key",{t:T,vid:v.id});if(k)remember(v.id,k,v.title)}}
+      const ids=new Set((vs||[]).map(v=>v.id));
+      ls.set("nr-my",ls.get("nr-my",[]).sort((a,b)=>(ids.has(b.id)?1:0)-(ids.has(a.id)?1:0)));
+    }
+    const my=ls.get("nr-my",[]);
+    if(!my.length){const e=el("div","empty");e.append(el("h3",null,"Пока пусто"),el("p",null,"Разместишь вакансию — она появится здесь. Или вставь личную ссылку ниже."));cab.append(e);return}
+    for(const it of my){
+      const box=el("article","vac");cab.append(box);box.append(el("p","hint","Загружаю «"+(it.t||"вакансию")+"»…"));
+      const {data,error}=await sb.rpc("my_vacancy",{vid:it.id,k:it.k});
+      box.textContent="";
+      const v=data&&data[0];
+      if(error||!v){box.append(el("h3",null,it.t||"Вакансия"),el("p","hint",error?"Кабинет заработает, когда модератор обновит базу (migration-5).":"Вакансия удалена или ссылка неверна."));
+        const rm=el("button","btn btn-ghost btn-sm","Убрать из списка");rm.type="button";rm.onclick=()=>{ls.set("nr-my",ls.get("nr-my",[]).filter(x=>x.id!==it.id));render()};box.append(rm);continue}
+      if(v.title!==it.t)remember(v.id,it.k,v.title);
+      box.append(el("span","st "+v.status,ST[v.status]||v.status),el("h3",null,v.title),el("div","where",[v.company,v.city,v.remote?"удалённо":null,v.pay].filter(Boolean).join(" · ")));
+      const n=el("div","nums");
+      const cell=(b,s)=>{const d=el("div");d.append(el("b",null,b),document.createTextNode(s));n.append(d)};
+      cell(String(v.clicks??0),"откликов (нажатий «Откликнуться»)");
+      cell(v.expires_at?new Date(v.expires_at).toLocaleDateString("ru-RU",{day:"numeric",month:"long"}):"—","показывается до");
+      box.append(n);
+      if(v.status==="rejected")box.append(el("p","hint","Модератор не пропустил вакансию. Проверь правила размещения, исправь и отправь снова."));
+      if(v.status==="pending")box.append(el("p","hint","Ждёт проверки модератором, обычно до суток."));
+      const a=el("div","acts");
+      const b=(t,cls,fn)=>{const x=el("button","btn btn-sm "+cls,t);x.type="button";x.onclick=fn;a.append(x);return x};
+      if(v.status==="approved"){const l=el("a","btn btn-sm btn-ghost","Открыть на сайте");l.href="vacancy.html?id="+v.id;l.style.textDecoration="none";a.append(l)}
+      if(v.status==="approved"||v.status==="pending")b("Продлить на 30 дней","btn-ghost",async()=>{const {data:d,error:e}=await sb.rpc("my_vacancy_extend",{vid:v.id,k:it.k,days:30});toast(e?"Не получилось продлить":"Продлено до "+new Date(d).toLocaleDateString("ru-RU",{day:"numeric",month:"long"}));render()});
+      if(v.status!=="closed")b("Исправить","btn-ghost",()=>editForm(v,it.k));
+      if(v.status!=="closed")b("Закрыть вакансию","btn-ghost",async(ev)=>{const x=ev.currentTarget;if(x.dataset.sure!=="1"){x.dataset.sure="1";x.textContent="Точно закрыть?";return}
+        const {error:e}=await sb.rpc("my_vacancy_close",{vid:v.id,k:it.k});toast(e?"Не получилось":"Вакансия закрыта и убрана с сайта");render()});
+      b("Скопировать личную ссылку","btn-ghost",()=>NR.copy(new URL("cabinet.html#v="+v.id+"."+it.k,location.href).href));
+      // платное продвижение — только когда Никита включит его в админке (после «Мой налог», 27.11); до этого всё бесплатно
+      if(S.paid_on===true&&(v.status==="approved"||v.status==="pending")){const pb=b("🚀 Продвинуть","btn-primary",()=>promote(v,it.k));a.prepend(pb)}
+      // шаг 31–32: «🔥 Срочно нужен человек» — бот расскажет всем в Telegram, с итоговой оплатой за смену
+      if(v.status==="approved"){const ub=b("🔥 Срочно нужен человек","btn-primary",()=>urgentForm(v,it.k));a.prepend(ub)}
+      if(v.urgent_until&&new Date(v.urgent_until)>new Date())box.append(el("p","hint","🔥 Срочно — до "+new Date(v.urgent_until).toLocaleString("ru-RU",{day:"numeric",month:"long",hour:"2-digit",minute:"2-digit"})+(v.urgent_pay?" · "+Number(v.urgent_pay).toLocaleString("ru-RU")+" ₽ за смену":"")))
+      box.append(a);
+      // заказы продвижения
+      const {data:os,error:oe}=await sb.rpc("my_orders",{vid:v.id,k:it.k});
+      if(!oe&&os&&os.length){const ol=el("div","hint");ol.style.marginTop="8px";
+        ol.append(el("b",null,"Заказы: "),document.createTextNode(os.map(o=>PROD[o.product]+" — "+OST[o.status]).join("; ")));box.append(ol);
+        const un=os.filter(o=>o.status==="new"||o.status==="invoiced");
+        for(const o of un){const pr=el("div","acts");pr.style.marginTop="6px";pr.append(el("span","hint","Заказ "+o.id.slice(0,8)+": "+PROD[o.product]+" — "+Number(o.price).toLocaleString("ru-RU")+" ₽ "));
+          const p1=el("button","btn btn-sm btn-primary","💳 Оплатить по СБП");p1.type="button";p1.onclick=()=>payNow(o,v.id,it.k,"sbp",p1);
+          const p2=el("button","btn btn-sm btn-ghost","Картой");p2.type="button";p2.onclick=()=>payNow(o,v.id,it.k,"card",p2);pr.append(p1,p2);box.append(pr)}
+        if(un.length){const pi=el("p","hint");pi.style.whiteSpace="pre-line";box.append(pi);   // шаг 33: реквизиты только заказавшему
+          sb.rpc("my_pay_info",{vid:v.id,k:it.k}).then(({data:inf,error:pe})=>{const t=(!pe&&inf)||S.pay_info;if(t)pi.textContent="Как оплатить: "+t+"\nНомер заказа (укажи в комментарии к переводу): "+un[0].id.slice(0,8);else pi.remove()})}}
+    }
+  }
+
+  // ═════════ «🔥 Срочно нужен человек» (шаг 31) ═════════
+  function urgentForm(v,k){
+    const sh=el("div","sheet"),f=el("form","form");f.noValidate=true;
+    f.append(el("h2",null,"🔥 Срочно: «"+v.title+"»"),
+      el("p","hint full","Бот New.работа сразу расскажет о смене всем подписчикам в Telegram, а на сайте и в приложении вакансия будет с пометкой «🔥 Срочно». Можно раз в сутки. Сейчас — бесплатно."),
+      el("p","hint full","⚖️ 14–17 лет (ст. 92, 268 ТК РФ): можно и в выходные, если это рабочий день по графику подростка (выдёргивать сверх графика нельзя). Не ночью (22:00–6:00), без сверхурочных; до 24 ч/нед в 14–15 лет, до 35 ч/нед в 16–17, во время учёбы — вдвое меньше."));
+    const fld=(lab,node,hint)=>{const d=el("div","field");d.append(el("label",null,lab),node);if(hint)d.append(el("p","hint",hint));f.append(d)};
+    const bonus=document.createElement("input");bonus.type="number";bonus.min="0";bonus.max="1000000";bonus.step="100";bonus.placeholder="например, 2000";bonus.inputMode="numeric";
+    fld("Сколько заплатите за смену, ₽ (итого)",bonus,"Всю сумму, которую получит человек за эту смену. С суммой откликаются быстрее — её увидят все.");
+    const hrs=document.createElement("select");[["6","на 6 часов"],["12","на 12 часов"],["24","на сутки"],["48","на 2 дня"]].forEach(([x,t])=>{const o=el("option",null,t);o.value=x;if(x==="24")o.selected=true;hrs.append(o)});
+    fld("Сколько держать «срочно»",hrs);
+    const err=el("p","err");err.hidden=true;f.append(err);
+    const row=el("div","row");const c=el("button","btn btn-ghost","Отмена");c.type="button";c.onclick=()=>sh.remove();
+    const go=el("button","btn btn-primary","🔥 Рассказать всем");go.type="submit";row.append(c,go);f.append(row);
+    f.onsubmit=async e=>{e.preventDefault();err.hidden=true;go.disabled=true;
+      const {error}=await sb.rpc("my_vacancy_urgent",{vid:v.id,k:k,p_bonus:Math.max(0,Math.min(1000000,parseInt(bonus.value||"0",10)||0)),p_hours:+hrs.value});
+      go.disabled=false;
+      if(error){const m=error.message||"";err.textContent=/once a day/.test(m)?"«Срочно» можно включать раз в сутки — попробуй завтра.":/not approved/.test(m)?"Сначала вакансию должен одобрить модератор.":/need pay/.test(m)?"Сейчас «Срочно» недоступно — напиши нам в Telegram @NEWIrabota.":/function|my_vacancy_urgent/.test(m)?"Функция ещё включается — попробуй через час.":"Не получилось: "+m;err.hidden=false;return}
+      sh.remove();toast("🔥 Готово! Бот разошлёт смену всем в течение 10 минут.");render()};
+    sh.append(f);document.body.append(sh);sh.onclick=e=>{if(e.target===sh)sh.remove()};bonus.focus();
+  }
+
+  // ═════════ анкеты ═════════
+  const AST={new:"новая",accepted:"принят",rejected:"отказ"};
+  async function renderApps(){
+    const {data,error}=await sb.rpc("emp_apps",{t:T});
+    if(error){cab.append(el("div","empty","Анкеты скоро заработают — модератор обновляет базу."));return}
+    if(!data||!data.length){const e=el("div","empty");e.append(el("h3",null,"Анкет пока нет"),el("p",null,"Когда соискатель нажмёт «📝 Отправить анкету» у твоей вакансии, она появится здесь, а уведомление придёт в Telegram."));cab.append(e);return}
+    let unr={};try{const u=await sb.rpc("emp_chat_unread",{t:T});(u.data||[]).forEach(x=>unr[x.application_id]=x.n)}catch(_){}
+    for(const a of data){
+      const box=el("article","vac app");
+      box.append(el("span","st "+a.status,AST[a.status]||a.status),el("h3",null,a.name+(a.age?", "+a.age+" лет":"")),
+        el("div","where","на «"+a.vacancy_title+"» · "+new Date(a.created_at).toLocaleString("ru-RU",{day:"numeric",month:"long",hour:"2-digit",minute:"2-digit"})));
+      if(a.message)box.append(el("p","msg",a.message));
+      if(a.video_at)box.append(el("p","hint","📹 Кружок-визитка — у тебя в Telegram, в чате с ботом"));
+      const acts=el("div","acts");const c=NR.contactLink(a.contact);
+      const cl=el(c.href?"a":"button","btn btn-sm btn-primary",c.href?c.label+": "+a.contact:"Скопировать контакт: "+a.contact);
+      if(c.href){cl.href=c.href;cl.target="_blank";cl.rel="noopener";cl.style.textDecoration="none"}else{cl.type="button";cl.onclick=()=>NR.copy(a.contact)}
+      acts.append(cl);
+      const st=(t,v)=>{const b=el("button","btn btn-sm btn-ghost",t);b.type="button";b.onclick=async()=>{await sb.rpc("emp_app_status",{t:T,aid:a.id,p_status:v});render()};acts.append(b)};
+      if(a.status!=="accepted")st("✅ Принять","accepted");if(a.status!=="rejected")st("✖ Отказать","rejected");
+      const ch=el("button","btn btn-sm "+(unr[a.id]?"btn-primary":"btn-ghost"),"💬 Переписка"+(unr[a.id]?" ("+unr[a.id]+")":""));ch.type="button";ch.onclick=()=>chatWith(a);acts.append(ch);
+      box.append(acts);cab.append(box);
+    }
+  }
+
+  // ═════════ переписка с соискателем (шаг 26) ═════════
+  async function chatWith(a){
+    const sh=el("div","sheet"),f=el("div","form");f.style.maxHeight="88vh";f.style.display="flex";f.style.flexDirection="column";
+    f.append(el("h2",null,"💬 "+a.name+(a.age?", "+a.age+" лет":"")),el("p","hint full","«"+a.vacancy_title+"». Пиши по делу: время, адрес, что взять. "+(a.age&&a.age<18?"Ему(ей) меньше 18 — нужен договор и согласие родителя (ст. 63 ТК РФ). ":"")+"Модератор видит переписку."));
+    const box=el("div");box.style.cssText="flex:1;overflow:auto;display:flex;flex-direction:column;gap:6px;margin:8px 0;min-height:160px";
+    const tx=document.createElement("textarea");tx.maxLength=1000;tx.rows=2;tx.placeholder="Ответ соискателю…";
+    const row=el("div","row"),close=el("button","btn btn-ghost","Закрыть"),send=el("button","btn btn-primary","Отправить");close.type="button";send.type="button";row.append(close,send);
+    f.append(box,tx,row);sh.append(f);document.body.append(sh);
+    const draw=async()=>{const {data,error}=await sb.rpc("emp_chat_get",{t:T,aid:a.id});box.textContent="";
+      if(error){box.append(el("p","hint","Переписка скоро заработает — модератор обновляет базу."));return}
+      if(!data||!data.length)box.append(el("p","hint","Сообщений пока нет. Напиши первым — соискатель увидит в приложении New.работа."));
+      for(const m of (data||[])){const mod=m.mod||/^🛡 Модератор/.test(m.body);const d=el("div",null,m.body+(m.held?"\n⏳ на проверке у модератора — соискатель пока не видит":""));d.style.cssText="max-width:85%;padding:8px 12px;border-radius:14px;white-space:pre-wrap;overflow-wrap:anywhere;"+(mod?"align-self:center;background:color-mix(in srgb,var(--good) 14%,transparent);border:1px solid var(--good)":m.emp?"align-self:flex-end;background:var(--accent);color:var(--accent-ink)":"align-self:flex-start;background:var(--bg);border:1px solid var(--line)");box.append(d)}
+      box.scrollTop=box.scrollHeight};
+    const tm=setInterval(draw,10000);
+    const bye=()=>{clearInterval(tm);sh.remove();render()};close.onclick=bye;sh.addEventListener("click",e=>{if(e.target===sh)bye()});
+    send.onclick=async()=>{const b=tx.value.trim();if(!b)return;send.disabled=true;const {error}=await sb.rpc("emp_chat_say",{t:T,aid:a.id,p_body:b});send.disabled=false;
+      if(error){NR.toast(/locked/.test(error.message)?"Модератор New.работа остановил эту переписку":/too many/.test(error.message)?"Слишком часто — подожди":"Не отправилось");return}tx.value="";draw()};
+    draw();
+  }
+
+  // ═════════ смены ═════════
+  const when=d=>new Date(d).toLocaleString("ru-RU",{weekday:"short",day:"numeric",month:"long",hour:"2-digit",minute:"2-digit"});
+  async function renderShifts(){
+    const add=el("button","btn btn-primary","＋ Новая смена");add.type="button";add.onclick=()=>shiftForm(null);cab.append(add);
+    cab.append(el("p","hint","Создай смену и отправь людям ссылку: они записываются в боте, Неви напоминает им накануне и за 2 часа. Записалось больше, чем мест, — лишние в резерве, ты выбираешь основных. Кто-то отменил — бот сам предложит место резерву и напишет тебе, кто заменил."));
+    const {data,error}=await sb.rpc("emp_events",{t:T});
+    if(error){cab.append(el("div","empty","Смены скоро заработают — модератор обновляет базу."));return}
+    const bot=(S.bot_username||"").replace(/^@/,"");
+    for(const e of (data||[])){
+      const past=new Date(e.starts_at)<new Date();
+      const box=el("article","vac");
+      box.append(el("span","st "+(past?"closed":"approved"),past?"прошла":e.n+(e.capacity?" из "+e.capacity:"")+" записались"+(e.r?" · резерв "+e.r:"")),el("h3",null,e.title),
+        el("div","where",[when(e.starts_at),e.place,e.city].filter(Boolean).join(" · ")));
+      if(e.description)box.append(el("p","msg",e.description));
+      const acts=el("div","acts");
+      const btn=(t,cls,fn)=>{const b=el("button","btn btn-sm "+cls,t);b.type="button";b.onclick=fn;acts.append(b);return b};
+      if(bot&&!past)btn("🔗 Ссылка для записи","btn-primary",()=>NR.copy("https://t.me/"+bot+"?start=ev_"+e.id));
+      const list=el("ol","sgn");list.hidden=true;
+      btn("Кто записался ("+e.n+")","btn-ghost",async()=>{if(!list.hidden){list.hidden=true;return}list.textContent="";list.hidden=false;
+        const {data:ss}=await sb.rpc("emp_signups",{t:T,eid:e.id});
+        if(!ss||!ss.length){list.append(el("li",null,"Пока никого"));return}
+        for(const p of ss){const li=el("li");const c=NR.contactLink(p.contact);const a=el(c.href?"a":"span",null,p.contact);if(c.href){a.href=c.href;a.target="_blank";a.rel="noopener"}
+          const res=p.status==="reserve";
+          li.append(el("b",null,res?"🕓 резерв · ":"✅ "),document.createTextNode(p.name+(p.age?", "+p.age+" лет":"")+" — "),a);
+          // надёжность: сколько смен отработал у всех работодателей и неявки (без чужих личных данных)
+          if(p.with_name)li.append(el("span","st"," 👫 с другом: "+p.with_name));
+          // шаг 18: человек держит второе место для друга (до 24 ч) — друг займёт его по ссылке
+          if(p.friend_hold_until&&!past){li.append(el("span","st"," 🔒 держит место для друга до "+new Date(p.friend_hold_until).toLocaleString("ru-RU",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})));
+            const dh=el("button","btn btn-ghost btn-sm","снять бронь");dh.type="button";dh.style.marginLeft="6px";
+            dh.onclick=async()=>{const {error}=await sb.rpc("emp_drop_hold",{t:T,sid:p.id});if(error){toast("Не получилось");return}toast("Место освобождено");render()};li.append(dh)}
+          if(p.reliable)li.append(el("span","st approved"," ✓ надёжный"));
+          if(p.came||p.missed)li.append(el("span","hint"," · смен: "+(p.came||0)+(p.missed?" · неявок: "+p.missed:"")));
+          if(past){
+            // после смены: отметить явку — из этого складывается значок «✓ надёжный»
+            const mk=(t,v)=>{const b=el("button","btn btn-sm "+(p.attended===v?"btn-primary":"btn-ghost"),t);b.type="button";b.style.marginLeft="6px";
+              b.onclick=async()=>{const {error}=await sb.rpc("emp_mark",{t:T,sid:p.id,came:v});if(error){toast("Отметки заработают после обновления базы");return}toast(v?"Отмечено: пришёл":"Отмечено: не пришёл — бот мягко напомнит предупреждать заранее");render()};return b};
+            li.append(mk("пришёл",true),mk("не пришёл",false));
+          }else{
+          const sw=el("button","btn btn-ghost btn-sm",res?"сделать основным":"в резерв");sw.type="button";sw.style.marginLeft="6px";
+          sw.onclick=async()=>{const {error}=await sb.rpc("emp_signup_status",{t:T,sid:p.id,p_status:res?"main":"reserve"});if(error){toast("Резерв заработает после обновления базы");return}render()};
+          const rm=el("button","btn btn-ghost btn-sm","убрать");rm.type="button";rm.style.marginLeft="6px";rm.onclick=async()=>{await sb.rpc("emp_signup_remove",{t:T,sid:p.id});li.remove()};li.append(sw,rm)}
+          list.append(li)}
+        if(past)list.append(el("li","hint","Отметь, кто пришёл: три смены подряд без неявок — значок «✓ надёжный», такие люди первыми получают место из резерва. Неявка не бан — просто ниже в очереди."));
+        else list.append(el("li","hint","Мест нет — новые попадают в резерв. Если основной отменит запись, бот сам предложит место первому из резерва (надёжным — первыми). 🔒 — место держат для друга до 24 ч (не позже чем за 3 ч до начала), потом оно освобождается само."))});
+      if(!past)btn("Изменить","btn-ghost",()=>shiftForm(e));
+      box.append(acts,list);cab.append(box);
+    }
+  }
+  function shiftForm(e){
+    const sh=el("div","sheet"),f=el("form","form");f.noValidate=true;
+    f.append(el("h2",null,e?"Изменить смену":"Новая смена"));
+    const fld=(lab,node,full)=>{const d=el("div","field"+(full?" full":""));d.append(el("label",null,lab),node);f.append(d);return node};
+    const inp=(val,max,ph)=>{const i=document.createElement("input");i.type="text";i.maxLength=max;i.value=val||"";if(ph)i.placeholder=ph;return i};
+    const title=fld("Название",inp(e&&e.title,120,"Смена бариста, промо у ТЦ…"),true);
+    const at=document.createElement("input");at.type="datetime-local";
+    if(e){const d=new Date(e.starts_at);d.setMinutes(d.getMinutes()-d.getTimezoneOffset());at.value=d.toISOString().slice(0,16)}fld("Начало",at);
+    const cap=inp(e&&e.capacity,4,"не ограничено");cap.inputMode="numeric";fld("Сколько человек",cap);
+    const place=fld("Адрес",inp(e&&e.place,160,"ул. Ленина, 1, кафе «Ромашка»"),true),city=fld("Город",inp(e&&e.city,40,"Саратов"));
+    const desc=document.createElement("textarea");desc.maxLength=2000;desc.value=(e&&e.description)||"";desc.placeholder="Что делать, до скольки, что взять с собой, оплата";fld("Описание",desc,true);
+    const err=el("p","err");err.hidden=true;f.append(err);
+    const row=el("div","row");const c=el("button","btn btn-ghost","Отмена");c.type="button";c.onclick=()=>sh.remove();const s2=el("button","btn btn-primary","Сохранить");s2.type="submit";row.append(c,s2);f.append(row);
+    f.addEventListener("submit",async ev=>{ev.preventDefault();
+      if(title.value.trim().length<2||!at.value){err.textContent="Укажи название и время начала.";err.hidden=false;return}
+      const when2=new Date(at.value);if(when2<new Date()){err.textContent="Время уже прошло.";err.hidden=false;return}
+      s2.disabled=true;
+      const pv={title:title.value.trim(),starts_at:when2.toISOString(),place:place.value.trim(),city:city.value.trim(),description:desc.value.trim(),capacity:parseInt(cap.value,10)||""};
+      // точка на карте: ищем адрес, только если он новый или поменялся (иначе база оставит прежнюю точку)
+      let geo=null;const moved=!e||(e.place||"")!==pv.place||(e.city||"")!==pv.city;
+      if(moved&&pv.place){s2.textContent="Ищу адрес на карте…";geo=await (window.NRGeo&&NRGeo.addr(pv.city,pv.place));s2.textContent="Сохранить";if(geo){pv.lat=geo.lat;pv.lng=geo.lng}}
+      const {error}=await sb.rpc("emp_event_save",{t:T,eid:e?e.id:null,p:pv});
+      s2.disabled=false;if(error){err.textContent=/too many/.test(error.message)?"Слишком много смен за день.":"Не сохранилось, попробуй ещё раз.";err.hidden=false;return}
+      sh.remove();toast((e?"Сохранено":"Смена создана — скопируй ссылку для записи")+(moved&&pv.place?(geo?". 📍 Адрес найден на карте":". Адрес на карте не нашёлся — люди увидят город и адрес текстом"):""));render()});
+    sh.append(f);document.body.append(sh);sh.addEventListener("click",x=>{if(x.target===sh)sh.remove()});
+  }
+
+  const PROD={top7:"В топ на 7 дней",urgent:"Срочно + пост в канале",verify:"Значок «✓ проверен» на год",business:"Бизнес на месяц"};
+  const OST={new:"ждёт оплаты",invoiced:"ждёт оплаты",paid:"оплачен, включено ✅",cancelled:"отменён"};
+  const PDEF={top7:500,urgent:750,verify:1500,business:2000};
+  const PDESC={top7:"Вакансия закреплена вверху списка 7 дней.",urgent:"Закрепление на 3 дня, повторный пост в Telegram-канале и рассылка подписчикам города.",verify:"Проверим компанию и поставим значок доверия — на него откликаются чаще.",business:"Значок ✓ и закрепление на 14 дней, приоритетная проверка."};
+  let S={};
+  // ═════════ онлайн-оплата (Platega, СБП/карта): ключи только на сервере, в функции pay ═════════
+  const PAY_FN=NR_CONFIG.supabaseUrl+"/functions/v1/pay";
+  async function payCall(body){
+    try{const r=await fetch(PAY_FN,{method:"POST",headers:{"Content-Type":"application/json",apikey:NR_CONFIG.supabaseKey,Authorization:"Bearer "+NR_CONFIG.supabaseKey},body:JSON.stringify(body)});
+      let j={};try{j=await r.json()}catch(e){}return {ok:r.ok,code:r.status,...j}}catch(e){return {ok:false,code:0,error:"net"}}
+  }
+  async function payNow(o,vid,k,method,btn){
+    if(btn)btn.disabled=true;
+    const r=await payCall({action:"create",order:o.id,vid,k,method});
+    if(btn)btn.disabled=false;
+    if(r.ok&&r.url){ls.set("nr-pay",{order:o.id,vid,k,at:Date.now()});location.href=r.url;return}
+    if(r.error==="already_paid"){toast("Заказ уже оплачен ✅");render();return}
+    if(r.error==="not_configured"||r.error==="net"||(r.code===404&&r.error!=="not_found"))toast(S.pay_info?"Онлайн-оплата скоро заработает. Пока — по реквизитам ниже.":"Онлайн-оплата скоро заработает. Мы пришлём, как оплатить.");
+    else toast("Не получилось открыть оплату, попробуй ещё раз или выбери другой способ.");
+  }
+  // вернулись со страницы оплаты: сверяю заказ с Platega (если уведомление ещё не дошло)
+  (async()=>{const m=location.hash.match(/(paid|payfail)=([0-9a-f-]{36})/i);if(!m)return;history.replaceState(null,"",location.pathname);
+    const pend=ls.get("nr-pay",null);if(m[1]==="payfail"){toast("Оплата не прошла. Можно попробовать ещё раз.");return}
+    if(!pend||pend.order!==m[2]){toast("Спасибо! Проверяем оплату — услуга включится сама.");return}
+    toast("Проверяем оплату…");
+    for(let i=0;i<6;i++){const r=await payCall({action:"check",order:pend.order,vid:pend.vid,k:pend.k});
+      if(r.status==="paid"){ls.set("nr-pay",null);toast("Оплачено ✅ Услуга включилась.");render();return}
+      await new Promise(x=>setTimeout(x,5000))}
+    toast("Платёж ещё обрабатывается. Услуга включится сама, как только банк подтвердит.");render()})();
+  function promote(v,k){
+    const sh=el("div","sheet"),f=el("form","form");f.noValidate=true;
+    f.append(el("h2",null,"Продвинуть «"+v.title+"»"),el("p","hint full","Выбери услугу. Оплата по СБП или картой сразу после заказа, услуга включится сама."));
+    let pick="top7";const list=el("div","full");list.style.cssText="display:flex;flex-direction:column;gap:8px";
+    Object.keys(PROD).forEach(p=>{const price=(S.prices&&S.prices[p]!=null)?S.prices[p]:PDEF[p];const lab=el("label","check");lab.style.alignItems="flex-start";
+      const r=document.createElement("input");r.type="radio";r.name="prod";r.value=p;r.checked=p===pick;r.onchange=()=>pick=p;
+      const t=el("span");t.append(el("b",null,PROD[p]+" — "+price.toLocaleString("ru-RU")+" ₽"),document.createElement("br"),el("small",null,PDESC[p]));lab.append(r,t);list.append(lab)});
+    f.append(list);
+    const d=el("div","field full");const ci=document.createElement("input");ci.maxLength=120;ci.placeholder="@telegram, телефон или почта";ci.value=v.contact||"";d.append(el("label",null,"Контакт для чека и связи"),ci);f.append(d);
+    const err=el("p","err");err.hidden=true;f.append(err);
+    const row=el("div","row");const c=el("button","btn btn-ghost","Отмена");c.type="button";c.onclick=()=>sh.remove();const s=el("button","btn btn-primary","Заказать");s.type="submit";row.append(c,s);f.append(row);
+    f.addEventListener("submit",async e=>{e.preventDefault();if(ci.value.trim().length<3){err.textContent="Укажи контакт.";err.hidden=false;return}
+      s.disabled=true;const {data,error}=await sb.rpc("order_create",{vid:v.id,k,p_product:pick,p_contact:ci.value.trim()});s.disabled=false;
+      if(error){err.textContent=/too many/.test(error.message)?"У этой вакансии уже есть неоплаченные заказы.":/function|schema/.test(error.message)?"Заказы скоро заработают — модератор обновляет сайт.":"Не получилось, попробуй ещё раз.";err.hidden=false;return}
+      sh.remove();toast("Заказ принят! Номер "+data[0].id.slice(0,8)+". Оплатить можно ниже, в карточке вакансии.");render()});
+    sh.append(f);document.body.append(sh);sh.addEventListener("click",x=>{if(x.target===sh)sh.remove()});
+  }
+
+  function editForm(v,k){
+    const sh=el("div","sheet"),f=el("form","form");f.noValidate=true;
+    f.append(el("h2",null,"Исправить вакансию"),el("p","hint full","После исправления вакансия снова уйдёт на проверку и вернётся на сайт после одобрения."));
+    const fld=(lab,node,full)=>{const d=el("div","field"+(full?" full":""));const l=el("label",null,lab);d.append(l,node);f.append(d);return node};
+    const inp=(val,max)=>{const i=document.createElement("input");i.type="text";i.maxLength=max;i.value=val||"";return i};
+    const title=fld("Должность",inp(v.title,80),true),company=fld("Компания",inp(v.company,60)),city=fld("Город",inp(v.city,40)),pay=fld("Оплата",inp(v.pay,40));
+    const type=document.createElement("select");TYPES.forEach(x=>{const o=el("option",null,x);o.value=x;if(x===v.type)o.selected=true;type.append(o)});fld("Тип",type);
+    const age=document.createElement("select");[14,16,18].forEach(x=>{const o=el("option",null,"с "+x+" лет");o.value=x;if(x===v.age_min)o.selected=true;age.append(o)});fld("Возраст",age);
+    const rl=el("label","check full");const remote=document.createElement("input");remote.type="checkbox";remote.checked=!!v.remote;rl.append(remote,document.createTextNode(" Можно удалённо"));f.append(rl);
+    const desc=document.createElement("textarea");desc.maxLength=1200;desc.value=v.description||"";fld("Описание",desc,true);
+    const contact=fld("Контакт для отклика",inp(v.contact,120),true);
+    const err=el("p","err");err.hidden=true;f.append(err);
+    const row=el("div","row");const c=el("button","btn btn-ghost","Отмена");c.type="button";c.onclick=()=>sh.remove();const s=el("button","btn btn-primary","Сохранить и отправить");s.type="submit";row.append(c,s);f.append(row);
+    f.addEventListener("submit",async e=>{e.preventDefault();
+      const p={title:title.value.trim(),company:company.value.trim(),city:city.value.trim(),pay:pay.value.trim(),type:type.value,age_min:+age.value,remote:remote.checked,description:desc.value.trim(),contact:contact.value.trim()};
+      if(p.title.length<2||p.contact.length<3||(!p.city&&!p.remote)){err.textContent="Заполни должность, город (или «удалённо») и контакт.";err.hidden=false;return}
+      s.disabled=true;const {error}=await sb.rpc("my_vacancy_update",{vid:v.id,k:k,p});s.disabled=false;
+      if(error){err.textContent="Не сохранилось. Попробуй ещё раз.";err.hidden=false;return}
+      sh.remove();toast("Сохранено. Вакансия снова на проверке");render()});
+    sh.append(f);document.body.append(sh);sh.addEventListener("click",e=>{if(e.target===sh)sh.remove()});
+  }
+  NR.settings().then(s=>{S=s||{}}).finally(render);
+})();
+</script>
+</body>
+</html>

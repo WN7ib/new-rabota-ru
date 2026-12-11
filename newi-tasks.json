@@ -1,0 +1,563 @@
+{
+  "about": "Поручения Клода для Newi Мессенджера. Никита говорит Newi «выполни поручения Клода» — мессенджер делает всё по списку сам, в фоне. Выполненные (по id) не повторяются.",
+  "tasks": [
+    {
+      "id": "2026-11-10-sql",
+      "title": "Обновить базу сайта (жалобы, чат с Newi, кабинет, отзывы, мероприятия)",
+      "do": "sql",
+      "args": {
+        "files": [
+          "migration-3.sql",
+          "migration-4-bot.sql",
+          "migration-5.sql"
+        ]
+      }
+    },
+    {
+      "id": "2026-11-10-sql-6",
+      "title": "База: синхронизация профиля и заказы продвижения",
+      "do": "sql",
+      "args": {
+        "files": [
+          "migration-6.sql"
+        ]
+      }
+    },
+    {
+      "id": "2026-11-10-site-settings",
+      "title": "Подключить бота к сайту и включить чат с Newi",
+      "do": "site_settings",
+      "args": {
+        "data": {
+          "bot_username": "{work_bot}",
+          "chat_on": true
+        }
+      }
+    },
+    {
+      "id": "2026-11-10-apps",
+      "title": "Свежие версии приложений",
+      "do": "update_apps"
+    },
+    {
+      "id": "2026-11-10-prices",
+      "title": "Цены продвижения по умолчанию (500 / 750 / 1500 / 2000, смена 1000)",
+      "do": "site_settings",
+      "args": {
+        "data": {
+          "prices": {
+            "top7": 500,
+            "urgent": 750,
+            "verify": 1500,
+            "business": 2000,
+            "shift": 1000
+          }
+        }
+      }
+    },
+    {
+      "id": "2026-11-10-selfemployed",
+      "title": "Самозанятость для приёма оплаты",
+      "do": "manual",
+      "args": {
+        "text": "Чтобы брать деньги за продвижение (решение 27.11: без «Мой налог», переводом на карту по номеру телефона): админка → Настройки → «Как оплатить» — впиши, куда переводить по СБП (номер телефона и банк), и поставь галочку «Платные услуги включены». Номер увидит только тот, кто сделал заказ."
+      }
+    },
+    {
+      "id": "2026-11-11-sql-8",
+      "title": "База: резерв на сменах",
+      "do": "sql",
+      "args": {
+        "files": [
+          "migration-8.sql"
+        ]
+      }
+    },
+    {
+      "id": "2026-11-12-sql-9",
+      "title": "База: онлайн-оплата заказов продвижения (Platega)",
+      "do": "sql",
+      "args": {
+        "files": [
+          "migration-9.sql"
+        ]
+      }
+    },
+    {
+      "id": "2026-11-12-fn-pay",
+      "title": "Оплата на сайте: серверная функция pay (Platega, СБП и карта)",
+      "do": "fn_deploy",
+      "args": {
+        "slug": "pay",
+        "files": [
+          "supabase/functions/pay/index.ts"
+        ],
+        "verify_jwt": false,
+        "secrets": [
+          "PLATEGA_MERCHANT_ID",
+          "PLATEGA_SECRET"
+        ],
+        "secrets_how": "Ключи Platega для оплаты на сайте: зайди в личный кабинет Platega → Настройки → API, скопируй MerchantId и секретный ключ и отправь в личный бот Newi одной строкой: /platega MerchantId Секрет (сообщение я сразу удалю). Там же укажи адрес для уведомлений (Callback URL): https://htachxunemajeawnbccy.supabase.co/functions/v1/pay"
+      }
+    },
+    {
+      "id": "2026-11-12-sql-10",
+      "title": "База: рейтинг надёжности соискателей (явка на смены)",
+      "do": "sql",
+      "args": {
+        "files": [
+          "migration-10.sql"
+        ]
+      }
+    },
+    {
+      "id": "2026-11-12-yandex-a",
+      "title": "Яндекс.Вебмастер: добавить сайт и взять код",
+      "do": "screen",
+      "args": {
+        "text": "Подключить сайт New.работа к Яндекс.Вебмастеру.\n1. Открой в Chrome: https://webmaster.yandex.ru/sites/add/\n2. Если просит войти в Яндекс — ask (владелец войдёт сам, пароль не вводи).\n3. В поле адреса сайта введи https://wn7ib.github.io/new-rabota/ и нажми «Добавить». Если сайт уже добавлен — открой его.\n4. На странице подтверждения прав выбери способ «Метатег». Там будет строка вида <meta name=\"yandex-verification\" content=\"КОД\" />.\n5. Возьми КОД (только значение content, буквы и цифры) и сделай save_setting с key=yandex_verification и value=КОД.\n6. Кнопку «Проверить» сейчас НЕ нажимай: код появится на сайте примерно через час, проверку сделает следующее поручение.\n7. done: «Сайт добавлен, код сохранён»."
+      }
+    },
+    {
+      "id": "2026-11-12-yandex-b",
+      "title": "Яндекс.Вебмастер: подтвердить сайт",
+      "do": "screen",
+      "args": {
+        "delay_min": 90,
+        "text": "Подтвердить сайт New.работа в Яндекс.Вебмастере.\n1. Открой в Chrome: https://webmaster.yandex.ru/sites/\n2. Если просит войти — ask.\n3. Открой сайт wn7ib.github.io/new-rabota → «Права доступа» / подтверждение → способ «Метатег» → нажми «Проверить».\n4. Если пишет, что метатег не найден, — wait 600 и проверь ещё раз (до 3 раз).\n5. После подтверждения: «Индексирование» → «Файлы Sitemap» → добавь https://wn7ib.github.io/new-rabota/sitemap.xml.\n6. done с итогом."
+      }
+    },
+    {
+      "id": "2026-11-13-sql-11",
+      "title": "База бота: контакт человека (по желанию), /contact",
+      "do": "sql",
+      "args": {
+        "files": [
+          "migration-11-bot-contact.sql"
+        ]
+      }
+    },
+    {
+      "id": "2026-11-13-bot-server",
+      "title": "Рабочий бот New.работа на сервере 24/7 (откат: mode=off)",
+      "do": "bot_server",
+      "args": {}
+    },
+    {
+      "id": "2026-11-18-sql-12",
+      "title": "База: «Смена под ключ» по графику и форматам (сплит, задача, 18+), новые цены",
+      "do": "sql",
+      "args": {
+        "files": [
+          "migration-12-shift.sql",
+          "migration-13-shift-schedule.sql",
+          "migration-14-shift-formats.sql"
+        ]
+      }
+    },
+    {
+      "id": "2026-11-19-sql-15",
+      "title": "База: видно, кто спрашивает Newi на сайте (имя и Telegram, если указал сам)",
+      "do": "sql",
+      "args": {
+        "files": [
+          "migration-15-chat-who.sql"
+        ]
+      }
+    },
+    {
+      "id": "2026-11-19-sql-16",
+      "title": "База: «пойти с другом» — при записи на смену с сайта видно, с кем человек идёт",
+      "do": "sql",
+      "args": {
+        "files": [
+          "migration-16-with-friend.sql"
+        ]
+      }
+    },
+    {
+      "id": "2026-11-20-sql-17",
+      "title": "База: точка смены на карте до адреса (координаты lat/lng у мероприятий)",
+      "do": "sql",
+      "args": {
+        "files": [
+          "migration-17-geo.sql"
+        ]
+      }
+    },
+    {
+      "id": "2026-11-20-sql-18",
+      "title": "База: «пойти с другом» — второе место держится за другом до 24 ч (ссылка с кодом)",
+      "do": "sql",
+      "args": {
+        "files": [
+          "migration-18-friend-hold.sql"
+        ]
+      }
+    },
+    {
+      "id": "2026-11-20-sql-19",
+      "title": "База: кружок-визитка к анкете (код для бота, отметка в кабинете)",
+      "do": "sql",
+      "args": {
+        "files": [
+          "migration-19-video-card.sql"
+        ]
+      }
+    },
+    {
+      "id": "2026-11-20-sql-20",
+      "title": "База: вакансии для взрослых (отметка «для взрослых» и фильтр)",
+      "do": "sql",
+      "args": {
+        "files": [
+          "migration-20-adults.sql"
+        ]
+      }
+    },
+    {
+      "id": "2026-11-20-sql-21",
+      "title": "База: взрослый сотрудник на выход — 1 500 ₽ (смена 18+)",
+      "do": "sql",
+      "args": {
+        "files": [
+          "migration-21-adult-price.sql"
+        ]
+      }
+    },
+    {
+      "id": "2026-11-21-sql-22",
+      "title": "База: «🎯 Подбор под меня» в серверном боте (возраст, интересы, подборка раз в неделю)",
+      "do": "sql",
+      "args": {
+        "files": [
+          "migration-22-bot-profile.sql"
+        ]
+      }
+    },
+    {
+      "id": "2026-11-21-sql-23",
+      "title": "База: обход серверного бота раз в 10 минут из самой базы (pg_cron) — без GitHub и телефона",
+      "do": "sql",
+      "args": {
+        "files": [
+          "migration-23-bot-tick.sql"
+        ]
+      }
+    },
+    {
+      "id": "2026-11-21-bot-server-2",
+      "title": "Рабочий бот New.работа → на сервер 24/7 (решение Никиты 21.11: «сейчас», выкладка через телефон). Откат: mode=off",
+      "do": "bot_server",
+      "args": {}
+    },
+    {
+      "id": "2026-11-21-bot-deploy-3",
+      "title": "Серверный бот: обновить код (анкеты с сайта → работодателю, отметки явки → человеку)",
+      "do": "fn_deploy",
+      "args": {
+        "slug": "tg-bot",
+        "files": [
+          "supabase/functions/tg-bot/index.ts"
+        ],
+        "verify_jwt": false
+      }
+    },
+    {
+      "id": "2026-11-21-sql-24",
+      "title": "База: «⏰ Мои смены» для серверного бота (таблица bot_shifts)",
+      "do": "sql",
+      "args": {
+        "files": [
+          "migration-24-bot-shifts.sql"
+        ]
+      }
+    },
+    {
+      "id": "2026-11-21-bot-deploy-4",
+      "title": "Серверный бот: «⏰ Мои смены» — смена словами, напоминания накануне и за 2 часа (после шага 24)",
+      "do": "fn_deploy",
+      "args": {
+        "slug": "tg-bot",
+        "files": [
+          "supabase/functions/tg-bot/index.ts"
+        ],
+        "verify_jwt": false
+      }
+    },
+    {
+      "id": "2026-11-21-bot-deploy-5",
+      "title": "Серверный бот: кружок-визитка к анкете (vv_) — пересылает кружок только работодателю вакансии",
+      "do": "fn_deploy",
+      "args": {
+        "slug": "tg-bot",
+        "files": [
+          "supabase/functions/tg-bot/index.ts"
+        ],
+        "verify_jwt": false
+      }
+    },
+    {
+      "id": "2026-11-21-bot-deploy-6",
+      "title": "Серверный бот: публикацию и проверку вакансий оставить телефону (решение Никиты 21.11), сервер шлёт только подписчикам",
+      "do": "fn_deploy",
+      "args": {
+        "slug": "tg-bot",
+        "files": [
+          "supabase/functions/tg-bot/index.ts"
+        ],
+        "verify_jwt": false
+      }
+    },
+    {
+      "id": "2026-11-26-bot-deploy-7",
+      "title": "Серверный бот: антискам вакансий сильнее (как у телефона: курьер с наличными, «оформи карту», пирамиды, лайки, ночь для 14–17, «только в личку», копеечная оплата)",
+      "do": "fn_deploy",
+      "args": {
+        "slug": "tg-bot",
+        "files": [
+          "supabase/functions/tg-bot/index.ts"
+        ],
+        "verify_jwt": false
+      }
+    },
+    {
+      "id": "2026-11-26-auth-urls",
+      "title": "Письма «сбросить пароль» админки — на новый адрес сайта (wn7ib.github.io)",
+      "do": "auth_urls",
+      "args": {
+        "site": "https://wn7ib.github.io/new-rabota/",
+        "allow": [
+          "https://wn7ib.github.io/new-rabota/**",
+          "https://new-rabota.ru/**",
+          "https://www.new-rabota.ru/**",
+          "https://nw7ib.github.io/new-rabota/**"
+        ]
+      }
+    },
+    {
+      "id": "2026-11-26-site-owner",
+      "title": "Настройки сайта: оператор данных (ФИО) и текст «О проекте»",
+      "do": "site_settings",
+      "args": {
+        "data": {
+          "about_owner": "Ягодин Никита Максимович (проект New.Net)",
+          "about_text": "New.работа помогает школьникам и молодёжи найти первую работу, подработку и стажировку — честно и по закону: с подсказками по Трудовому кодексу для 14–17 лет и согласием родителей."
+        }
+      }
+    },
+    {
+      "id": "2026-11-26-novye-db",
+      "title": "База: содержимое сайта движения «Новые» и заявки «Вступить»",
+      "do": "sql",
+      "args": {
+        "files": [
+          "migration-25-novye.sql"
+        ]
+      }
+    },
+    {
+      "id": "2026-11-26-bot-menu-karta",
+      "title": "Бот New.работа: кнопка меню «New.работа» открывает приложение-карту",
+      "do": "fn_deploy",
+      "args": {
+        "slug": "tg-bot",
+        "files": [
+          "supabase/functions/tg-bot/index.ts"
+        ],
+        "verify_jwt": false
+      }
+    },
+    {
+      "id": "2026-11-26-chat-db",
+      "title": "База: переписка соискателя и работодателя в приложении New.работа",
+      "do": "sql",
+      "args": {
+        "files": [
+          "migration-26-chat.sql"
+        ]
+      }
+    },
+    {
+      "id": "2026-11-26-bot-chat",
+      "title": "Бот New.работа: новые сообщения соискателей → работодателю в Telegram",
+      "do": "fn_deploy",
+      "args": {
+        "slug": "tg-bot",
+        "files": [
+          "supabase/functions/tg-bot/index.ts"
+        ],
+        "verify_jwt": false
+      }
+    },
+    {
+      "id": "2026-11-26-chat-tg-db",
+      "title": "База: ответы работодателя соискателю в Telegram (по его кнопке)",
+      "do": "sql",
+      "args": {
+        "files": [
+          "migration-27-chat-tg.sql"
+        ]
+      }
+    },
+    {
+      "id": "2026-11-26-bot-chat-tg",
+      "title": "Бот New.работа: ответы работодателя соискателю, /chatoff",
+      "do": "fn_deploy",
+      "args": {
+        "slug": "tg-bot",
+        "files": [
+          "supabase/functions/tg-bot/index.ts"
+        ],
+        "verify_jwt": false
+      }
+    },
+    {
+      "id": "2026-11-26-bot-all-db",
+      "title": "База бота: рассылка новых вакансий всем (кроме /stop)",
+      "do": "sql",
+      "args": {
+        "files": [
+          "migration-28-bot-all.sql"
+        ]
+      }
+    },
+    {
+      "id": "2026-11-26-bot-all",
+      "title": "Бот New.работа: новые вакансии — всем, кто писал боту",
+      "do": "fn_deploy",
+      "args": {
+        "slug": "tg-bot",
+        "files": [
+          "supabase/functions/tg-bot/index.ts"
+        ],
+        "verify_jwt": false
+      }
+    },
+    {
+      "id": "2026-11-26-chat-mod-db",
+      "title": "База: модератор пишет в переписку и может её остановить",
+      "do": "sql",
+      "args": {
+        "files": [
+          "migration-29-chat-mod.sql"
+        ]
+      }
+    },
+    {
+      "id": "2026-11-26-bot-chat-mod",
+      "title": "Бот: сообщение модератора — обеим сторонам в Telegram",
+      "do": "fn_deploy",
+      "args": {
+        "slug": "tg-bot",
+        "files": [
+          "supabase/functions/tg-bot/index.ts"
+        ],
+        "verify_jwt": false
+      }
+    },
+    {
+      "id": "2026-11-26-chat-hold-db",
+      "title": "База: подозрительные сообщения работодателя ждут проверки владельца",
+      "do": "sql",
+      "args": {
+        "files": [
+          "migration-30-chat-hold.sql"
+        ]
+      }
+    },
+    {
+      "id": "2026-11-26-bot-chat-hold",
+      "title": "Бот: подозрительное сообщение — Никите с кнопками «Пропустить / Удалить / Предупредить / Остановить»",
+      "do": "fn_deploy",
+      "args": {
+        "slug": "tg-bot",
+        "files": [
+          "supabase/functions/tg-bot/index.ts"
+        ],
+        "verify_jwt": false
+      }
+    },
+    {
+      "id": "2026-11-26-urgent-reviews-db",
+      "title": "База: «🔥 Срочно нужен человек» с надбавкой и проверенные отзывы «✓ работал здесь»",
+      "do": "sql",
+      "args": {
+        "files": [
+          "migration-31-urgent-reviews.sql"
+        ]
+      }
+    },
+    {
+      "id": "2026-11-26-bot-urgent",
+      "title": "Бот: «🔥 Срочно» — всем подписчикам один раз, с надбавкой",
+      "do": "fn_deploy",
+      "args": {
+        "slug": "tg-bot",
+        "files": [
+          "supabase/functions/tg-bot/index.ts"
+        ],
+        "verify_jwt": false
+      }
+    },
+    {
+      "id": "2026-11-26-urgent-pay-db",
+      "title": "База: в «Срочно» — итоговая оплата за смену, а не надбавка",
+      "do": "sql",
+      "args": {
+        "files": [
+          "migration-32-urgent-pay.sql"
+        ]
+      }
+    },
+    {
+      "id": "2026-11-26-bot-urgent-pay",
+      "title": "Бот: «Срочно» пишет, сколько заплатят за смену",
+      "do": "fn_deploy",
+      "args": {
+        "slug": "tg-bot",
+        "files": [
+          "supabase/functions/tg-bot/index.ts"
+        ],
+        "verify_jwt": false
+      }
+    },
+    {
+      "id": "2026-11-27-pay-secret-db",
+      "title": "База: номер для СБП — только тому, кто сделал заказ (не в открытых настройках)",
+      "do": "sql",
+      "args": {
+        "files": [
+          "migration-33-pay-secret.sql"
+        ]
+      }
+    },
+    {
+      "id": "2026-11-27-admin-recover-db",
+      "title": "База: проверка «это почта админа?» для восстановления входа кодом",
+      "do": "sql",
+      "args": {
+        "files": [
+          "migration-34-admin-recover.sql"
+        ]
+      }
+    },
+    {
+      "id": "2026-11-27-fn-admin-recover",
+      "title": "Сервер: код для входа в админку — в Telegram, ВК или SMS",
+      "do": "fn_deploy",
+      "args": {
+        "slug": "admin-recover",
+        "files": [
+          "supabase/functions/admin-recover/index.ts"
+        ],
+        "verify_jwt": false
+      }
+    },
+{"id": "2026-11-27-afisha-db", "title": "База: афиша мероприятий Саратова для приложения админки (с картинками)", "do": "sql", "args": {"files": ["migration-35-afisha.sql"]}},
+    {"id": "2026-11-27-newi-server-db", "title": "База: серверная Неви — отвечает и напоминает, когда телефон выключен", "do": "sql", "args": {"files": ["migration-36-newi-server.sql"]}},
+    {"id": "2026-11-27-fn-newi-bot", "title": "Сервер: функция серверной Неви (newi-bot)", "do": "fn_deploy", "args": {"slug": "newi-bot", "files": ["supabase/functions/newi-bot/index.ts"], "verify_jwt": false}},
+    {"id": "2026-11-27-newi-log-db", "title": "База: ответы серверной Неви — телефону в учёбу (стираются после передачи)", "do": "sql", "args": {"files": ["migration-37-newi-log.sql"]}},
+    {"id": "2026-11-27-fn-newi-bot-2", "title": "Сервер: серверная Неви отдаёт телефону свои ответы для учёбы", "do": "fn_deploy", "args": {"slug": "newi-bot", "files": ["supabase/functions/newi-bot/index.ts"], "verify_jwt": false}}
+  ]
+}

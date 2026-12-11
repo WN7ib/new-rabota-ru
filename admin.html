@@ -1,0 +1,927 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="color-scheme" content="light dark">
+<title>Админка · New.работа</title>
+<link rel="icon" type="image/png" href="favicon.png">
+<style>
+/* Layout: шапка-доска объявлений → поиск и фильтры → лента вакансий + колонка «права подростка» */
+/* Layout: шапка в градиенте логотипа → поиск и фильтры → лента вакансий + колонка «права подростка».
+   Палитра снята с логотипа: светлый голубой стержень (#8DB7E8) уходит в яркий синий торец (#2F86F5). */
+:root{
+  --bg:#EEF4FC; --surface:#FFFFFF; --ink:#10213D; --muted:#5A6F8E; --line:#D3E1F3;
+  --accent:#2F86F5; --accent-ink:#FFFFFF;
+  --mark:#DCEBFF; --mark-ink:#1A5FC4;
+  --hero-a:#8DB7E8; --hero-b:#2F86F5; --on-hero:#FFFFFF; --hero-btn:#FFFFFF; --hero-btn-ink:#1F6FE0;
+  --good:#0E8A5F; --danger:#C2362B; --chip:#E4EEFB;
+  --f-display:"Unbounded","Arial Black",system-ui,sans-serif;
+  --f-body:"Golos Text",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-mono:"JetBrains Mono",ui-monospace,Menlo,monospace;
+  --r:14px;
+  color-scheme:light dark;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0B1424; --surface:#122036; --ink:#E6EEFA; --muted:#93A7C4; --line:#223552;
+  --accent:#4E9BFA; --accent-ink:#06121F;
+  --mark:#1C3A66; --mark-ink:#CFE3FF;
+  --hero-a:#264A7A; --hero-b:#1F6FE0; --on-hero:#FFFFFF; --hero-btn:#0B1424; --hero-btn-ink:#FFFFFF;
+  --good:#3FC495; --danger:#FF7468; --chip:#1A2C47; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0B1424; --surface:#122036; --ink:#E6EEFA; --muted:#93A7C4; --line:#223552;
+  --accent:#4E9BFA; --accent-ink:#06121F;
+  --mark:#1C3A66; --mark-ink:#CFE3FF;
+  --hero-a:#264A7A; --hero-b:#1F6FE0; --on-hero:#FFFFFF; --hero-btn:#0B1424; --hero-btn-ink:#FFFFFF;
+  --good:#3FC495; --danger:#FF7468; --chip:#1A2C47; color-scheme:dark}
+
+*{box-sizing:border-box}
+html{background:var(--bg)}
+body{margin:0}
+.foot{border-top:1px solid var(--line);color:var(--muted);font-size:13px}
+.foot .wrap{padding-block:18px 28px;display:flex;flex-wrap:wrap;gap:6px 18px;justify-content:space-between}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.5}
+.wrap{max-width:1120px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+
+/* шапка */
+.top{background:linear-gradient(115deg,var(--hero-a) 0%,var(--hero-b) 78%);color:var(--on-hero)}
+.brand{display:flex;gap:14px;align-items:center}
+.brand img{width:auto;height:clamp(44px,8vw,60px);filter:drop-shadow(0 4px 10px rgb(0 40 120 / .25))}
+.brand-mark{display:flex}
+.top .wrap{padding-block:22px 26px;display:flex;flex-wrap:wrap;gap:16px 24px;align-items:flex-end;justify-content:space-between}
+.logo{font-family:var(--f-display);font-weight:800;font-size:clamp(28px,6vw,46px);line-height:1;letter-spacing:-.02em;margin:0}
+.logo .dot{color:rgb(255 255 255 / .55)}
+.tag{margin:8px 0 0;max-width:46ch;opacity:.92;text-wrap:balance}
+.btn{border:0;border-radius:999px;padding:12px 20px;font-weight:600;cursor:pointer;display:inline-flex;gap:8px;align-items:center}
+.btn-mark{background:var(--hero-btn);color:var(--hero-btn-ink);box-shadow:0 6px 18px rgb(0 40 120 / .2)}
+.btn-mark:hover{filter:brightness(1.05)}
+.btn-primary{background:var(--accent);color:var(--accent-ink)}
+.btn-ghost{background:transparent;border:1px solid var(--line);color:var(--ink)}
+
+/* поиск */
+.search{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);margin-top:-14px;padding:14px;display:grid;grid-template-columns:2fr 1.3fr auto;gap:10px;position:relative}
+.field{display:flex;flex-direction:column;gap:4px;min-width:0}
+.field label,.lbl{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:600}
+input[type=text],input[type=search],select,textarea{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;width:100%;min-width:0}
+textarea{resize:vertical;min-height:96px}
+.check{display:flex;align-items:center;gap:8px;align-self:end;padding:10px 4px;white-space:nowrap}
+@media (max-width:720px){.search{grid-template-columns:1fr}.check{align-self:start;padding:0}}
+
+.filters{display:flex;flex-wrap:wrap;gap:14px 22px;margin:18px 0 6px}
+.group{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.group .lbl{margin-right:4px}
+.chip{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 12px;font-size:14px;cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+
+main.wrap{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:24px;padding-block:8px 48px}
+@media (max-width:900px){main.wrap{grid-template-columns:1fr}}
+.meta{display:flex;justify-content:space-between;gap:12px;align-items:center;color:var(--muted);font-size:14px;margin:10px 0}
+.status{font-size:13px}
+
+/* карточки */
+.list{display:flex;flex-direction:column;gap:12px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px 18px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 16px}
+.card h3{margin:0;font-size:18px;line-height:1.3;text-wrap:balance}
+.where{color:var(--muted);font-size:14px}
+.pay{font-family:var(--f-mono);font-variant-numeric:tabular-nums;font-size:16px;text-align:right;white-space:nowrap}
+.tags{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.t{font-size:12.5px;background:var(--chip);border-radius:6px;padding:3px 8px}
+.t-age{background:var(--mark);color:var(--mark-ink);font-weight:600}
+.t-remote{background:transparent;border:1px solid var(--good);color:var(--good)}
+.desc{grid-column:1/-1;margin:8px 0 0;color:var(--ink);white-space:pre-line;overflow-wrap:anywhere}
+.card:not(.open) .desc{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.contact{grid-column:1/-1;display:none;margin-top:10px;padding:10px 12px;border:1px dashed var(--line);border-radius:10px;gap:10px;align-items:center;flex-wrap:wrap}
+.card.open .contact{display:flex}
+.contact code{font-family:var(--f-mono);user-select:all;overflow-wrap:anywhere}
+.actions{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;align-items:center}
+.link{background:none;border:0;padding:4px 0;color:var(--accent);font-weight:600;cursor:pointer}
+.fav{background:none;border:1px solid var(--line);border-radius:999px;padding:4px 10px;cursor:pointer;font-size:13px}
+.fav[aria-pressed="true"]{background:var(--mark);color:var(--mark-ink);border-color:var(--accent)}
+.del{margin-left:auto;background:none;border:0;color:var(--danger);cursor:pointer;font-size:13px}
+.date{color:var(--muted);font-size:12.5px}
+
+.empty{background:var(--surface);border:1px dashed var(--line);border-radius:var(--r);padding:28px 22px;text-align:left}
+.empty h3{font-family:var(--f-display);font-weight:600;font-size:20px;margin:0 0 8px}
+.empty p{margin:0 0 14px;color:var(--muted);max-width:52ch}
+
+/* правая колонка */
+aside{display:flex;flex-direction:column;gap:14px;align-self:start}
+.box{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px 18px}
+.box h2{font-family:var(--f-display);font-weight:600;font-size:16px;margin:0 0 10px;text-wrap:balance}
+.box p,.box li{font-size:14px;color:var(--muted)}
+.box ul{padding-left:18px;margin:8px 0 0}
+table{width:100%;border-collapse:collapse;font-size:13.5px;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:7px 4px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+td.n{font-family:var(--f-mono);white-space:nowrap}
+.src{font-size:12px;color:var(--muted);margin-top:8px}
+
+/* форма */
+.sheet{position:fixed;inset:0;background:rgb(8 12 28 / .55);display:flex;justify-content:center;align-items:flex-start;overflow:auto;z-index:20;padding:calc(24px + env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-right,0px)) calc(24px + env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px))}
+.form{background:var(--surface);border-radius:18px;width:100%;max-width:620px;padding:20px;display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.form h2{grid-column:1/-1;font-family:var(--f-display);font-weight:600;font-size:20px;margin:0}
+.form .full{grid-column:1/-1}
+.form .hint{font-size:12.5px;color:var(--muted);margin:0}
+.form .row{grid-column:1/-1;display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}
+.err{grid-column:1/-1;color:var(--danger);font-size:14px;margin:0}
+@media (max-width:560px){.form{grid-template-columns:1fr}}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--surface);padding:10px 16px;border-radius:10px;z-index:30;font-size:14px}
+@media (prefers-reduced-motion:no-preference){.card{transition:border-color .15s}.card:hover{border-color:var(--accent)}}
+</style>
+<style>
+.adm{padding-block:20px 56px;display:flex;flex-direction:column;gap:18px;max-width:900px}
+.adm h1{font-family:var(--f-display);font-weight:600;font-size:clamp(20px,5vw,26px);margin:0;display:flex;gap:10px;align-items:center}
+.adm h1 img{height:34px;width:auto}
+.adm h2{font-family:var(--f-display);font-weight:600;font-size:17px;margin:0}
+.login{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:18px;display:grid;gap:10px;max-width:420px}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.nav{display:flex;gap:6px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding-bottom:12px}
+.nav .chip{font-weight:600}
+.badge{display:inline-block;min-width:20px;padding:0 6px;border-radius:999px;background:var(--danger);color:#fff;font-size:12px;line-height:20px;text-align:center;margin-left:4px}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+@media (max-width:640px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.stat{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:14px;cursor:pointer;text-align:left;font:inherit;color:inherit}
+.stat b{display:block;font-family:var(--f-mono);font-variant-numeric:tabular-nums;font-size:28px;line-height:1.1}
+.stat span{color:var(--muted);font-size:13px}
+.stat.warn b{color:var(--danger)}
+.scam{grid-column:1/-1;margin-top:8px;padding:8px 10px;border-radius:10px;border:1px solid var(--danger);color:var(--danger);font-size:13px;line-height:1.4}
+.scam b{display:block;margin-bottom:2px}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px;display:flex;flex-direction:column;gap:12px}
+.chart{display:flex;align-items:flex-end;gap:4px;height:120px;padding-top:8px}
+.chart .col{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0;height:100%;justify-content:flex-end}
+.chart .b{width:100%;background:var(--accent);border-radius:4px 4px 0 0;min-height:2px}
+.chart .v{font-family:var(--f-mono);font-size:11px;color:var(--muted)}
+.chart .d{font-size:10px;color:var(--muted);white-space:nowrap}
+.tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.tools input{flex:1 1 200px}
+.row-actions{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;align-items:center}
+.btn-sm{padding:8px 14px;font-size:14px}
+.ok{background:var(--good);color:#fff}
+.t-pin{background:var(--accent);color:var(--accent-ink);font-weight:600}
+.card .desc{display:block!important;-webkit-line-clamp:unset!important}
+.card .contact{display:flex!important}
+.set{display:grid;gap:14px}
+.set .field textarea{min-height:70px}
+.sw{display:flex;gap:10px;align-items:flex-start}
+.sw input{margin-top:4px;width:18px;height:18px}
+.sw small{display:block;color:var(--muted)}
+.help{font-size:13px;color:var(--muted);margin:0}
+code.k{font-family:var(--f-mono);background:var(--chip);padding:1px 6px;border-radius:6px;font-size:13px}
+</style>
+<style>
+.thread .msgs{grid-column:1/-1;display:flex;flex-direction:column;gap:6px;margin-top:6px}
+.thread .msg{max-width:85%;padding:8px 12px;border-radius:14px;white-space:pre-wrap;word-break:break-word;font-size:14.5px;line-height:1.4}
+.thread .msg small{display:block;font-size:11.5px;opacity:.7;margin-top:3px}
+.thread .in{align-self:flex-start;background:var(--chip,#E4EEFB);color:inherit;border-bottom-left-radius:4px}
+.thread .out{align-self:flex-end;background:var(--accent,#2F86F5);color:var(--accent-ink,#fff);border-bottom-right-radius:4px}
+.thread .more{align-self:center;font-size:13px}
+.src-tag{display:inline-block;font-size:12px;padding:1px 8px;border-radius:999px;background:var(--mark,#DCEBFF);color:var(--mark-ink,#1A5FC4);margin-left:6px}
+</style>
+</head>
+<body>
+<div class="wrap adm">
+  <div class="bar"><h1><img src="logo.png?v=2" alt="">Админка New.работа</h1><a href="novye-admin.html" style="margin-left:auto;color:#0AD1C9;font-weight:600;white-space:nowrap">«Новые» →</a>
+    <div class="tools"><a class="btn btn-ghost btn-sm" href="./" target="_blank" rel="noopener">Открыть сайт ↗</a><button class="btn btn-ghost btn-sm" id="chpass" type="button" hidden>🔑 Сменить пароль</button><button class="btn btn-ghost btn-sm" id="logout" type="button" hidden>Выйти</button></div></div>
+  <p class="help" id="whoami" hidden></p>
+
+  <form class="login" id="login">
+    <div class="field"><label for="email">Почта</label><input id="email" type="text" autocomplete="username" inputmode="email"></div>
+    <div class="field"><label for="pass">Пароль</label><input id="pass" type="password" autocomplete="current-password" style="background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px"></div>
+    <p class="err" id="loginErr" hidden></p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-primary" type="submit">Войти</button><button class="btn btn-ghost" type="button" id="forgot">Забыли пароль?</button></div>
+    <p class="help" id="forgotMsg" hidden></p>
+    <div class="help" id="recBox">Нет доступа к почте? Получи код:
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><button class="btn btn-ghost" type="button" data-via="tg">✈️ в Telegram</button><button class="btn btn-ghost" type="button" data-via="vk">🔵 в ВК</button><button class="btn btn-ghost" type="button" data-via="sms">📱 по SMS</button></div>
+      <div id="recCode" hidden style="margin-top:8px;gap:6px"><input id="recIn" inputmode="numeric" maxlength="6" placeholder="Код из 6 цифр" style="flex:1"><button class="btn btn-primary" type="button" id="recGo">Войти по коду</button></div>
+      <p id="recMsg" hidden></p>
+      <p style="margin-top:6px">Или напиши личному боту Неви <b>/newpass</b> — новый пароль придёт в Telegram.</p></div>
+  </form>
+  <form class="login" id="newpass" hidden>
+    <h2 style="margin:0 0 6px">Новый пароль</h2>
+    <p class="help" id="npWho"></p>
+    <div class="field"><label for="np1">Придумай новый пароль (от 8 символов)</label><input id="np1" type="password" autocomplete="new-password" style="background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px"></div>
+    <p class="err" id="npErr" hidden></p>
+    <div><button class="btn btn-primary" type="submit">Сохранить пароль и войти</button></div>
+  </form>
+
+  <p class="empty" id="notAdmin" hidden>Ты вошёл, но этот аккаунт не модератор.</p>
+
+  <div id="app" hidden>
+    <nav class="nav" id="nav">
+      <button class="chip" type="button" data-v="overview" aria-pressed="true">Обзор</button>
+      <button class="chip" type="button" data-v="vac" aria-pressed="false">Вакансии<span class="badge" id="pendBadge" hidden></span></button>
+      <button class="chip" type="button" data-v="reports" aria-pressed="false">Жалобы<span class="badge" id="repBadge" hidden></span></button>
+      <button class="chip" type="button" data-v="chat" aria-pressed="false">Вопросы к Newi<span class="badge" id="chatBadge" hidden></span></button>
+      <button class="chip" type="button" data-v="dm" aria-pressed="false">💬 Переписки<span class="badge" id="dmBadge" hidden></span></button>
+      <button class="chip" type="button" data-v="reviews" aria-pressed="false">Отзывы<span class="badge" id="revBadge" hidden></span></button>
+      <button class="chip" type="button" data-v="events" aria-pressed="false">Мероприятия</button>
+      <button class="chip" type="button" data-v="orders" aria-pressed="false">Заказы<span class="badge" id="ordBadge" hidden></span></button>
+      <button class="chip" type="button" data-v="settings" aria-pressed="false">Настройки сайта</button>
+    </nav>
+
+    <!-- ОБЗОР -->
+    <section id="v-overview" style="display:flex;flex-direction:column;gap:14px;margin-top:14px">
+      <div class="stats">
+        <button class="stat warn" type="button" data-go="pending"><b id="s-pending">–</b><span>ждут проверки</span></button>
+        <button class="stat" type="button" data-go="approved"><b id="s-approved">–</b><span>на сайте</span></button>
+        <button class="stat warn" type="button" data-v3="reports"><b id="s-reports">–</b><span>новых жалоб</span></button>
+        <div class="stat" style="cursor:default"><b id="s-clicks">–</b><span>откликов всего</span></div>
+      </div>
+      <div class="panel"><div class="bar"><h2>Заявки за 14 дней</h2><span class="status" id="s-week"></span></div><div class="chart" id="chart"></div></div>
+      <div class="panel"><div class="bar"><h2>Состояние сайта</h2><button class="link" type="button" data-v2="settings">Изменить</button></div><div id="health" class="help"></div></div>
+    </section>
+
+    <!-- ВАКАНСИИ -->
+    <section id="v-vac" hidden style="flex-direction:column;gap:12px;margin-top:14px">
+      <div class="tools">
+        <div class="group" id="tabs">
+          <button class="chip" type="button" data-s="pending" aria-pressed="true">на проверке</button>
+          <button class="chip" type="button" data-s="approved" aria-pressed="false">на сайте</button>
+          <button class="chip" type="button" data-s="rejected" aria-pressed="false">отклонённые</button>
+          <button class="chip" type="button" data-s="closed" aria-pressed="false">закрыты работодателем</button>
+        </div>
+        <button class="btn btn-primary btn-sm" type="button" id="addVac">＋ Добавить вакансию</button>
+      </div>
+      <div class="tools"><input id="vq" type="search" placeholder="Поиск по названию, компании, городу, контакту"><span class="status" id="status"></span></div>
+      <div class="list" id="list"></div>
+    </section>
+
+    <!-- ЖАЛОБЫ -->
+    <section id="v-reports" hidden style="flex-direction:column;gap:12px;margin-top:14px">
+      <div class="tools"><div class="group" id="rtabs"><button class="chip" type="button" data-r="new" aria-pressed="true">новые</button><button class="chip" type="button" data-r="done" aria-pressed="false">разобранные</button></div><span class="status" id="rstatus"></span></div>
+      <div class="list" id="rlist"></div>
+    </section>
+
+    <!-- ВОПРОСЫ К NEWI -->
+    <section id="v-chat" hidden style="flex-direction:column;gap:12px;margin-top:14px">
+      <p class="help">Вопросы с сайта в режиме «С Newi». Отвечает Newi с телефона через мессенджер, а если она не знает ответа, вопрос остаётся здесь — можешь ответить сам.</p>
+      <div class="tools"><div class="group" id="ctabs"><button class="chip" type="button" data-c="open" aria-pressed="true">без ответа</button><button class="chip" type="button" data-c="all" aria-pressed="false">все</button><button class="chip" type="button" data-c="threads" aria-pressed="false">💬 переписки</button></div><span class="status" id="cstatus"></span></div>
+      <div class="list" id="clist"></div>
+    </section>
+
+    <!-- ПЕРЕПИСКИ СОИСКАТЕЛЕЙ С РАБОТОДАТЕЛЯМИ (шаг 26) -->
+    <section id="v-dm" hidden style="flex-direction:column;gap:12px;margin-top:14px">
+      <p class="help">Переписки из приложения New.работа: соискатель (часто подросток) ↔ работодатель. Красным — похоже на обман: просят деньги, карту, паспорт, «в личку», ночью. Можно предупредить человека от имени модератора или снять вакансию.</p>
+      <div class="tools"><div class="group" id="dmtabs"><button class="chip" type="button" data-d="bad" aria-pressed="true">⚠ подозрительные</button><button class="chip" type="button" data-d="all" aria-pressed="false">все</button></div><span class="status" id="dmstatus"></span></div>
+      <div class="list" id="dmlist"></div>
+    </section>
+
+    <!-- ОТЗЫВЫ -->
+    <section id="v-reviews" hidden style="flex-direction:column;gap:12px;margin-top:14px">
+      <div class="tools"><div class="group" id="rvtabs"><button class="chip" type="button" data-rv="pending" aria-pressed="true">на проверке</button><button class="chip" type="button" data-rv="approved" aria-pressed="false">опубликованы</button><button class="chip" type="button" data-rv="rejected" aria-pressed="false">отклонены</button></div><span class="status" id="rvstatus"></span></div>
+      <div class="list" id="rvlist"></div>
+    </section>
+
+    <!-- МЕРОПРИЯТИЯ -->
+    <section id="v-events" hidden style="flex-direction:column;gap:12px;margin-top:14px">
+      <form class="panel set" id="evForm">
+        <h2 style="margin:0 0 8px" id="evFormTitle">Новое мероприятие</h2>
+        <label>Название<input id="ev-title" maxlength="120" required></label>
+        <label>Дата и время<input id="ev-at" type="datetime-local" required></label>
+        <label>Тип<select id="ev-kind"><option>Мероприятие</option><option>Волонтёрство</option><option>Смена</option><option>Обучение</option></select></label>
+        <label>Город<input id="ev-city" maxlength="40" placeholder="Саратов"></label>
+        <label>Место<input id="ev-place" maxlength="160" placeholder="ДК, адрес"></label>
+        <label>Мест (пусто — без ограничения)<input id="ev-cap" type="number" min="1"></label>
+        <label>Ссылка (необязательно)<input id="ev-link" maxlength="300" placeholder="https://…"></label>
+        <label>Описание<textarea id="ev-desc" maxlength="2000" rows="3"></textarea></label>
+        <label class="check"><input type="checkbox" id="ev-pub" checked> Показывать на сайте</label>
+        <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-primary" type="submit">Сохранить</button><button class="btn btn-ghost" type="button" id="evReset">Очистить</button></div>
+      </form>
+      <span class="status" id="evstatus"></span>
+      <div class="list" id="evlist"></div>
+    </section>
+
+    <!-- ЗАКАЗЫ -->
+    <section id="v-orders" hidden style="flex-direction:column;gap:12px;margin-top:14px">
+      <div class="panel" id="income" style="gap:6px"><b>💰 Доход</b><div id="incomeBody" class="help">Считаю…</div></div>
+      <div class="tools"><div class="group" id="ordtabs"><button class="chip" type="button" data-o="new" aria-pressed="true">новые</button><button class="chip" type="button" data-o="invoiced" aria-pressed="false">ждут оплаты</button><button class="chip" type="button" data-o="paid" aria-pressed="false">оплачены</button><button class="chip" type="button" data-o="cancelled" aria-pressed="false">отменены</button></div>
+        <div class="group" id="ordkind"><button class="chip" type="button" data-k="all" aria-pressed="true">все</button><button class="chip" type="button" data-k="shift" aria-pressed="false">смены под ключ</button><button class="chip" type="button" data-k="promo" aria-pressed="false">продвижение</button></div><span class="status" id="ordstatus"></span></div>
+      <p class="help"><b>Смена под ключ:</b> найди человека → «Кандидат подтвердил» → отправь работодателю, как оплатить комиссию → получи деньги, пробей чек в «Мой налог» → «Оплачено». Каждый день смены — отдельный заказ. Если человек нужен и завтра — «Продлить на завтра». Ставку работнику бизнес платит ему сам, не тебе.<br><b>Продвижение:</b> пришли, как оплатить, получи деньги, нажми «Оплачено» — услуга включится сама.</p>
+      <div class="list" id="ordlist"></div>
+    </section>
+
+    <!-- НАСТРОЙКИ -->
+    <section id="v-settings" hidden style="margin-top:14px">
+      <form class="panel set" id="setForm">
+        <h2>Настройки сайта</h2>
+        <label class="sw"><input type="checkbox" id="st-open"><span>Принимать новые вакансии<small>Если выключить, кнопка «Разместить вакансию» пропадёт, а база перестанет принимать заявки.</small></span></label>
+        <div class="field"><label for="st-tagline">Подзаголовок в шапке</label><textarea id="st-tagline" maxlength="200"></textarea></div>
+        <label class="sw"><input type="checkbox" id="st-banner-on"><span>Показывать объявление над вакансиями<small>Например: «Набираем вожатых на зимнюю смену» или «Сайт работает в тестовом режиме».</small></span></label>
+        <div class="field"><label for="st-banner">Текст объявления</label><textarea id="st-banner" maxlength="300"></textarea></div>
+        <div class="field"><label for="st-support">Контакт поддержки (в подвале сайта)</label><input id="st-support" type="text" maxlength="120" placeholder="Telegram-бот @NewRabotaBot"></div>
+        <div class="field"><label for="st-days">Скрывать вакансии без срока старше, дней (0 — не скрывать)</label><input id="st-days" type="text" inputmode="numeric" maxlength="3"></div>
+        <label class="sw"><input type="checkbox" id="st-chat"><span>Newi отвечает на свободные вопросы на сайте<small>Отвечает Newi с твоего телефона через мессенджер. Если выключить, на сайте останутся только готовые ответы-кнопки.</small></span></label>
+        <div class="field"><label for="st-bot">Ник рабочего бота для подписки (без @)</label><input id="st-bot" type="text" maxlength="40" placeholder="NewRabotaBot"></div>
+        <div class="field"><label for="st-metrika">Номер счётчика Яндекс.Метрики</label><input id="st-metrika" type="text" inputmode="numeric" maxlength="12" placeholder="например 98765432"></div>
+        <div class="field"><label>Цены продвижения, ₽</label><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px">
+          <label style="font-size:13px">В топ 7 дней<input id="pr-top7" type="number" min="0" placeholder="500"></label>
+          <label style="font-size:13px">Срочно + канал<input id="pr-urgent" type="number" min="0" placeholder="750"></label>
+          <label style="font-size:13px">Проверка ✓ (год)<input id="pr-verify" type="number" min="0" placeholder="1500"></label>
+          <label style="font-size:13px">Бизнес (месяц)<input id="pr-business" type="number" min="0" placeholder="2000"></label>
+          <label style="font-size:13px">Смена под ключ (за 1 выход)<input id="pr-shift" type="number" min="0" placeholder="1000"></label>
+          <label style="font-size:13px">Смена 18+ (взрослый, за выход)<input id="pr-shift_adult" type="number" min="0" placeholder="1500"></label></div></div>
+        <div class="field"><label><input type="checkbox" id="st-paid"> Платные услуги включены (продвижение за деньги). Включай только после регистрации в «Мой налог» — до этого всё бесплатно.</label></div>
+        <div class="field"><label for="st-pay">Как оплатить — номер для СБП (видит только тот, кто сделал заказ)</label><textarea id="st-pay" maxlength="500" placeholder="Перевод по СБП на номер +7…, получатель …. В комментарии укажи номер заказа. Чек пришлём из «Мой налог»."></textarea></div>
+        <div class="field"><label for="st-about">Текст «О проекте» (пусто — стандартный)</label><textarea id="st-about" maxlength="600"></textarea></div>
+        <div class="field"><label for="st-owner">Кто делает проект и обрабатывает данные</label><input id="st-owner" type="text" maxlength="120" placeholder="молодёжная команда New.работа, Саратов"></div>
+        <div class="field"><label for="st-email">Почта для связи</label><input id="st-email" type="text" maxlength="80" inputmode="email"></div>
+        <p class="err" id="setErr" hidden></p>
+        <div><button class="btn btn-primary" type="submit" id="setSave">Сохранить</button></div>
+        <p class="help">Изменения видны на сайте сразу после обновления страницы.</p>
+      </form>
+      <div class="panel" style="margin-top:14px">
+        <h2>Модераторы</h2>
+        <p class="help">Новые аккаунты создаются в Supabase → Authentication → Users → Add user. Чтобы сделать человека модератором, выполни в SQL Editor:<br><code class="k">insert into admins (user_id) select id from auth.users where email = 'почта';</code></p>
+      </div>
+    </section>
+  </div>
+</div>
+
+<!-- редактор вакансии -->
+<div class="sheet" id="sheet" hidden>
+  <form class="form" id="edForm" novalidate>
+    <h2 id="edTitle">Вакансия</h2>
+    <div class="field full"><label for="e-title">Должность</label><input id="e-title" type="text" maxlength="80"></div>
+    <div class="field"><label for="e-company">Компания</label><input id="e-company" type="text" maxlength="60"></div>
+    <div class="field"><label for="e-city">Город</label><input id="e-city" type="text" maxlength="40" list="cities"></div>
+    <div class="field"><label for="e-type">Тип</label><select id="e-type"><option>Подработка</option><option>Стажировка</option><option>Частичная</option><option>Полная</option><option>Разовая</option><option>Проект</option><option>Волонтёрство</option></select></div>
+    <div class="field"><label for="e-age">Берём с</label><select id="e-age"><option value="14">14 лет</option><option value="16">16 лет</option><option value="18">18 лет</option></select></div>
+    <div class="field"><label for="e-pay">Оплата</label><input id="e-pay" type="text" maxlength="40"></div>
+    <div class="field"><label for="e-status">Статус</label><select id="e-status"><option value="approved">на сайте</option><option value="pending">на проверке</option><option value="rejected">отклонена</option></select></div>
+    <label class="check"><input type="checkbox" id="e-remote"> Можно удалённо</label>
+    <label class="check"><input type="checkbox" id="e-pinned"> Закрепить сверху</label>
+    <label class="check"><input type="checkbox" id="e-verified"> ✓ Работодатель проверен</label>
+    <div class="field"><label for="e-exp">Актуально до (пусто — без срока)</label><input id="e-exp" type="date"></div>
+    <div class="field full"><label for="e-desc">Описание и график</label><textarea id="e-desc" maxlength="1200"></textarea></div>
+    <div class="field full"><label for="e-contact">Контакт для отклика</label><input id="e-contact" type="text" maxlength="120"></div>
+    <p class="err" id="edErr" hidden></p>
+    <div class="row"><button type="button" class="btn btn-ghost" id="edCancel">Отмена</button><button type="submit" class="btn btn-primary" id="edSave">Сохранить</button></div>
+  </form>
+</div>
+<datalist id="cities"><option value="Саратов"><option value="Энгельс"><option value="Балаково"><option value="Москва"><option value="Санкт-Петербург"><option value="Самара"><option value="Волгоград"><option value="Казань"></datalist>
+<div class="toast" id="toast" hidden></div>
+<script src="vendor/supabase.js?v=1"></script>
+<script src="config.js?v=2"></script>
+<script src="geo.js"></script>
+<script src="scam.js?v=1"></script>
+<script>
+(function(){
+  const $=s=>document.querySelector(s), $$=s=>document.querySelectorAll(s);
+  const cfg=window.NR_CONFIG||{};
+  const sb=window.supabase.createClient(cfg.supabaseUrl,cfg.supabaseKey);
+  const st={view:"overview",tab:"pending",q:"",items:[],all:[],editId:null,settings:{}};
+  function toast(t){const e=$("#toast");e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,2600)}
+  function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
+  const norm=s=>(s||"").toString().toLowerCase().replace(/ё/g,"е");
+
+  // вход
+  function showErr(t){const e=$("#loginErr");e.textContent=t;e.hidden=false}
+  $("#login").addEventListener("submit",async e=>{
+    e.preventDefault();$("#loginErr").hidden=true;
+    const em=$("#email").value.trim(),pw=$("#pass").value;
+    if(!em||!pw){showErr("Впиши почту и пароль.");return}
+    const {error}=await sb.auth.signInWithPassword({email:em,password:pw});
+    if(error)showErr("Не вышло войти: проверь почту и пароль.");else start();
+  });
+  $("#logout").onclick=async()=>{await sb.auth.signOut();location.reload()};
+  // восстановление пароля: письмо со ссылкой → эта же страница → новый пароль
+  $("#forgot").onclick=async()=>{
+    const em=$("#email").value.trim(),m=$("#forgotMsg");
+    if(!/.+@.+\..+/.test(em)){showErr("Впиши почту модератора, на неё придёт ссылка.");return}
+    $("#loginErr").hidden=true;m.hidden=false;m.textContent="Отправляю…";
+    const {error}=await sb.auth.resetPasswordForEmail(em,{redirectTo:location.origin+location.pathname});
+    m.textContent=error?(/rate|limit|seconds/i.test(error.message)?"Слишком часто. Подожди минуту и попробуй снова.":"Не получилось отправить письмо: "+error.message):"Письмо отправлено на "+em+". Открой ссылку из письма на этом телефоне — здесь появится поле для нового пароля. Нет письма — проверь «Спам».";
+  };
+  // код в Telegram / ВК / SMS (Никита 27.11) — функция admin-recover; код верный → ссылка восстановления → «новый пароль»
+  const recFn=(cfg.supabaseUrl||"")+"/functions/v1/admin-recover";
+  async function rec(body){try{const r=await fetch(recFn,{method:"POST",headers:{"Content-Type":"application/json",apikey:cfg.supabaseKey},body:JSON.stringify(body)});return await r.json()}catch(e){return{ok:false,error:"Нет связи с сервером."}}}
+  document.querySelectorAll("#recBox [data-via]").forEach(b=>b.onclick=async()=>{
+    const em=$("#email").value.trim(),m=$("#recMsg");m.hidden=false;
+    if(!/.+@.+\..+/.test(em)){m.textContent="Впиши почту админа в поле «Почта» выше.";return}
+    m.textContent="Отправляю код…";const r=await rec({email:em,via:b.dataset.via});
+    m.textContent=r.ok?r.msg+" Введи его ниже.":r.error;if(r.ok){$("#recCode").hidden=false;$("#recCode").style.display="flex";$("#recIn").focus()}});
+  $("#recGo").onclick=async()=>{const m=$("#recMsg"),c=$("#recIn").value.replace(/\D/g,"");if(c.length!==6){m.textContent="Код — 6 цифр.";return}
+    m.textContent="Проверяю…";const r=await rec({code:c,redirect:location.origin+location.pathname});
+    if(r.ok&&r.link)location.href=r.link;else m.textContent=r.error||"Не вышло."};
+  function askNewPass(){$("#login").hidden=true;$("#newpass").hidden=false;$("#np1").focus();window.scrollTo({top:0,behavior:"smooth"})}
+  $("#chpass").onclick=()=>{$("#newpass").hidden?askNewPass():($("#newpass").hidden=true)};
+  sb.auth.onAuthStateChange(ev=>{if(ev==="PASSWORD_RECOVERY")askNewPass()});
+  if(/type=recovery/.test(location.hash))askNewPass();
+  $("#newpass").addEventListener("submit",async e=>{
+    e.preventDefault();const pw=$("#np1").value,er=$("#npErr");er.hidden=true;
+    if(pw.length<8){er.textContent="Минимум 8 символов.";er.hidden=false;return}
+    const {error}=await sb.auth.updateUser({password:pw});
+    if(error){er.textContent="Не сохранилось: "+(/session|jwt|expired/i.test(error.message)?"ссылка устарела, запроси письмо ещё раз.":error.message);er.hidden=false;return}
+    history.replaceState(null,"",location.pathname);$("#newpass").hidden=true;$("#np1").value="";toast("Пароль сохранён — впиши его в Мессенджер");start();
+  });
+
+  async function start(){
+    const {data:{user}}=await sb.auth.getUser();
+    if(!user)return;
+    $("#login").hidden=true;$("#logout").hidden=false;$("#chpass").hidden=false;
+    $("#whoami").hidden=false;$("#whoami").textContent="Ты вошёл как "+user.email+" — эта почта и пароль нужны для входа модератора в Мессенджере.";$("#npWho").textContent="Почта: "+user.email;
+    const {data:adm}=await sb.from("admins").select("user_id").eq("user_id",user.id).maybeSingle();
+    if(!adm){$("#notAdmin").hidden=false;return}
+    $("#app").hidden=false;
+    await loadSettings();
+    go("overview");
+  }
+
+  // навигация
+  function go(v){
+    st.view=v;
+    $$("#nav .chip").forEach(b=>b.setAttribute("aria-pressed",b.dataset.v===v));
+    ["overview","vac","reports","chat","dm","reviews","events","orders","settings"].forEach(x=>{const e=$("#v-"+x);e.hidden=v!==x;if(x!=="overview"&&x!=="settings"&&v===x)e.style.display="flex"});
+    if(v==="reports")loadReports();
+    if(v==="chat")loadChat();
+    if(v==="dm")loadDm();
+    if(v==="overview"){loadOverview();dmBadge()}
+    if(v==="vac")loadList();
+    if(v==="settings")fillSettings();
+    if(v==="reviews")loadReviews();
+    if(v==="events")loadEvents();
+    if(v==="orders")loadOrders();
+  }
+  $$("#nav .chip").forEach(b=>b.onclick=()=>go(b.dataset.v));
+  $$("[data-v2]").forEach(b=>b.onclick=()=>go(b.dataset.v2));
+  $$(".stat[data-go]").forEach(b=>b.onclick=()=>{setTab(b.dataset.go);go("vac")});
+  $$("[data-v3]").forEach(b=>b.onclick=()=>go(b.dataset.v3));
+  function setTab(t){st.tab=t;$$("#tabs .chip").forEach(x=>x.setAttribute("aria-pressed",x.dataset.s===t))}
+  $$("#tabs .chip").forEach(b=>b.onclick=()=>{setTab(b.dataset.s);loadList()});
+  $("#vq").addEventListener("input",e=>{st.q=e.target.value;renderList()});
+
+  // обзор
+  async function loadOverview(){
+    let {data,error}=await sb.from("vacancies").select("id,status,created_at,clicks").order("created_at",{ascending:false}).limit(1000);
+    if(error)({data,error}=await sb.from("vacancies").select("id,status,created_at").order("created_at",{ascending:false}).limit(1000));
+    countBadges();
+    if(error){toast("Не удалось загрузить статистику");return}
+    st.all=data;
+    const c={pending:0,approved:0,rejected:0};data.forEach(v=>c[v.status]++);
+    $("#s-pending").textContent=c.pending;$("#s-approved").textContent=c.approved;
+    $("#s-clicks").textContent=data.reduce((n,v)=>n+(v.clicks||0),0);
+    const week=Date.now()-7*864e5;$("#s-week").textContent="за 7 дней: "+data.filter(v=>new Date(v.created_at)>week).length;
+    const b=$("#pendBadge");b.textContent=c.pending;b.hidden=!c.pending;
+    // график
+    const days=[];for(let i=13;i>=0;i--){const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-i);days.push({d,n:0})}
+    data.forEach(v=>{const t=new Date(v.created_at);t.setHours(0,0,0,0);const x=days.find(k=>k.d.getTime()===t.getTime());if(x)x.n++});
+    const max=Math.max(1,...days.map(x=>x.n));const ch=$("#chart");ch.textContent="";
+    days.forEach((x,i)=>{const col=el("div","col");col.append(el("span","v",x.n||""));const bar=el("div","b");bar.style.height=(x.n/max*80)+"%";col.append(bar,el("span","d",i%2?"":x.d.getDate()+"."+String(x.d.getMonth()+1).padStart(2,"0")));ch.append(col)});
+    // здоровье
+    const s=st.settings,h=$("#health");h.textContent="";
+    const lines=[(s.submissions_open!==false?"✅ Приём вакансий открыт":"⛔ Приём вакансий закрыт"),(s.banner_on&&s.banner?"📢 Объявление показывается: «"+s.banner+"»":"Объявление выключено"),(s.support?"Поддержка: "+s.support:"Контакт поддержки не указан"),(+s.hide_after_days?"Вакансии старше "+s.hide_after_days+" дней скрываются":"Старые вакансии не скрываются")];
+    lines.forEach(t=>{const p=el("div",null,t);h.append(p)});
+  }
+
+  // список
+  async function loadList(){
+    $("#status").textContent="Загружаю…";
+    const {data,error}=await sb.from("vacancies").select("*").eq("status",st.tab).order("pinned",{ascending:false}).order("created_at",{ascending:false}).limit(500);
+    if(error){$("#status").textContent="Ошибка загрузки";return}
+    st.items=data;renderList();
+    if(st.tab==="pending"){const b=$("#pendBadge");b.textContent=data.length;b.hidden=!data.length}
+  }
+  function renderList(){
+    const q=norm(st.q).trim();
+    const items=q?st.items.filter(v=>norm([v.title,v.company,v.city,v.contact,v.description].join(" ")).includes(q)):st.items;
+    $("#status").textContent=items.length+" шт.";
+    const list=$("#list");list.textContent="";
+    if(!items.length){list.append(el("div","empty",st.tab==="pending"?"Новых вакансий на проверку нет.":"Здесь пусто."));return}
+    for(const v of items){
+      const c=el("article","card open");
+      const left=el("div");left.style.minWidth="0";
+      left.append(el("h3",null,v.title),el("div","where",[v.company,v.remote?"удалённо":null,v.city].filter(Boolean).join(" · ")));
+      c.append(left,el("div","pay",v.pay||"—"));
+      const tags=el("div","tags");if(v.pinned)tags.append(el("span","t t-pin","📌 закреплена"));if(v.verified)tags.append(el("span","t t-ok","✓ проверен"));
+      if(v.expires_at)tags.append(el("span","t",(v.expires_at<today()?"⌛ истекла ":"до ")+new Date(v.expires_at).toLocaleDateString("ru-RU")));
+      if(v.clicks)tags.append(el("span","t","✉ откликов: "+v.clicks));
+      tags.append(el("span","t t-age","с "+v.age_min+" лет"),el("span","t",v.type),el("span","date",new Date(v.created_at).toLocaleString("ru-RU",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})));c.append(tags);
+      if(v.description)c.append(el("p","desc",v.description));
+      const risk=v.status!=="rejected"&&window.nrScam?window.nrScam(v):[];
+      if(risk.length){const w=el("div","scam");w.append(el("b",null,"⚠ Проверь перед публикацией"));for(const x of risk)w.append(el("div",null,"• "+x));c.append(w)}
+      const ct=el("div","contact");ct.append(el("span","lbl","Контакт"),el("code",null,v.contact));c.append(ct);
+      const a=el("div","row-actions");
+      const mk=(t,cls,fn)=>{const b=el("button","btn btn-sm "+cls,t);b.type="button";b.onclick=fn;a.append(b)};
+      if(v.status!=="approved")mk("Опубликовать","ok",()=>patch(v.id,{status:"approved"},"Опубликовано"));
+      if(v.status!=="rejected")mk("Отклонить","btn-ghost",()=>patch(v.id,{status:"rejected"},"Отклонено"));
+      if(v.status!=="pending")mk("На проверку","btn-ghost",()=>patch(v.id,{status:"pending"},"Возвращено на проверку"));
+      mk("Изменить","btn-ghost",()=>openEd(v));
+      if(v.status==="approved")mk(v.pinned?"Открепить":"📌 Закрепить","btn-ghost",()=>patch(v.id,{pinned:!v.pinned},v.pinned?"Откреплено":"Закреплено"));
+      mk(v.verified?"Снять «проверен»":"✓ Проверен","btn-ghost",()=>patch(v.id,{verified:!v.verified},v.verified?"Отметка снята":"Отмечено: работодатель проверен"));
+      if(v.status==="approved"){const lk=el("a","btn btn-sm btn-ghost","Открыть ↗");lk.href="vacancy.html?id="+v.id;lk.target="_blank";lk.rel="noopener";lk.style.textDecoration="none";lk.style.color="inherit";lk.style.border="1px solid var(--line)";a.append(lk)}
+      const d=el("button","del","Удалить");d.type="button";d.onclick=()=>{if(d.dataset.sure)del(v.id);else{d.dataset.sure=1;d.textContent="Точно удалить навсегда?";setTimeout(()=>{d.textContent="Удалить";delete d.dataset.sure},3500)}};a.append(d);
+      c.append(a);list.append(c);
+    }
+  }
+  async function patch(id,data,msg){const {error}=await sb.from("vacancies").update(data).eq("id",id);toast(error?"Не получилось сохранить":msg);loadList()}
+  async function del(id){const {error}=await sb.from("vacancies").delete().eq("id",id);toast(error?"Не получилось удалить":"Удалено");loadList()}
+
+  // редактор
+  const sheet=$("#sheet");
+  function openEd(v){
+    st.editId=v?v.id:null;$("#edTitle").textContent=v?"Изменить вакансию":"Новая вакансия";
+    $("#e-title").value=v?.title||"";$("#e-company").value=v?.company||"";$("#e-city").value=v?.city||"";
+    $("#e-type").value=v?.type||"Подработка";$("#e-age").value=String(v?.age_min||16);$("#e-pay").value=v?.pay||"";
+    $("#e-status").value=v?.status||"approved";$("#e-remote").checked=!!v?.remote;$("#e-pinned").checked=!!v?.pinned;
+    $("#e-verified").checked=!!v?.verified;$("#e-exp").value=v?.expires_at||"";
+    $("#e-desc").value=v?.description||"";$("#e-contact").value=v?.contact||"";$("#edErr").hidden=true;sheet.hidden=false;
+  }
+  $("#addVac").onclick=()=>openEd(null);
+  $("#edCancel").onclick=()=>sheet.hidden=true;
+  sheet.addEventListener("click",e=>{if(e.target===sheet)sheet.hidden=true});
+  $("#edForm").addEventListener("submit",async e=>{
+    e.preventDefault();
+    const g=id=>$(id).value.trim();
+    const data={title:g("#e-title"),company:g("#e-company")||null,city:g("#e-city")||null,type:$("#e-type").value,age_min:+$("#e-age").value,pay:g("#e-pay")||null,status:$("#e-status").value,remote:$("#e-remote").checked,pinned:$("#e-pinned").checked,verified:$("#e-verified").checked,expires_at:$("#e-exp").value||null,description:g("#e-desc")||null,contact:g("#e-contact")};
+    const err=$("#edErr");
+    if(data.title.length<2||data.contact.length<3){err.textContent="Заполни должность и контакт.";err.hidden=false;return}
+    $("#edSave").disabled=true;
+    const res=st.editId?await sb.from("vacancies").update(data).eq("id",st.editId):await sb.from("vacancies").insert(data);
+    $("#edSave").disabled=false;
+    if(res.error){err.textContent="Не получилось сохранить: "+res.error.message;err.hidden=false;return}
+    sheet.hidden=true;toast(st.editId?"Сохранено":"Вакансия добавлена");
+    if(!st.editId){setTab(data.status)}loadList();
+  });
+
+  const today=()=>new Date().toISOString().slice(0,10);
+  async function countBadges(){
+    const r=await sb.from("reports").select("id",{count:"exact",head:true}).eq("status","new");
+    const n=r.count||0;$("#repBadge").textContent=n;$("#repBadge").hidden=!n;const sr=$("#s-reports");if(sr)sr.textContent=r.error?"–":n;
+    const c=await sb.from("site_chat").select("id",{count:"exact",head:true}).is("a",null);
+    const m=c.count||0;$("#chatBadge").textContent=m;$("#chatBadge").hidden=!m;
+    const rv=await sb.from("reviews").select("id",{count:"exact",head:true}).eq("status","pending");
+    const k=rv.error?0:rv.count||0;$("#revBadge").textContent=k;$("#revBadge").hidden=!k;
+    const od=await sb.from("orders").select("id",{count:"exact",head:true}).eq("status","new");
+    const n2=od.error?0:od.count||0;$("#ordBadge").textContent=n2;$("#ordBadge").hidden=!n2;
+  }
+
+  // жалобы
+  let rtab="new";
+  $$("#rtabs .chip").forEach(b=>b.onclick=()=>{rtab=b.dataset.r;$$("#rtabs .chip").forEach(x=>x.setAttribute("aria-pressed",x===b));loadReports()});
+  async function loadReports(){
+    $("#rstatus").textContent="Загружаю…";
+    const {data,error}=await sb.from("reports").select("id,created_at,reason,status,vacancy_id,vacancies(id,title,company,city,contact,status)").eq("status",rtab).order("created_at",{ascending:false}).limit(200);
+    const list=$("#rlist");list.textContent="";
+    if(error){$("#rstatus").textContent="Не загрузилось. Выполнен ли migration-3.sql?";return}
+    $("#rstatus").textContent=data.length+" шт.";
+    if(!data.length){list.append(el("div","empty",rtab==="new"?"Новых жалоб нет.":"Пусто."));return}
+    for(const r of data){
+      const v=r.vacancies||{};const c=el("article","card open");
+      const left=el("div");left.style.minWidth="0";left.append(el("h3",null,"⚠ "+(v.title||"вакансия удалена")),el("div","where",[v.company,v.city,v.status==="approved"?"на сайте":v.status==="rejected"?"снята":v.status].filter(Boolean).join(" · ")));
+      c.append(left,el("div","date",new Date(r.created_at).toLocaleString("ru-RU",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})));
+      c.append(el("p","desc",r.reason));
+      const a=el("div","row-actions");const mk=(t,cls,fn)=>{const b=el("button","btn btn-sm "+cls,t);b.type="button";b.onclick=fn;a.append(b)};
+      if(v.id&&v.status==="approved")mk("Снять вакансию","ok",async()=>{await sb.from("vacancies").update({status:"rejected"}).eq("id",v.id);await sb.from("reports").update({status:"done"}).eq("vacancy_id",v.id);toast("Вакансия снята, жалобы закрыты");loadReports();countBadges()});
+      if(r.status==="new")mk("Всё в порядке","btn-ghost",async()=>{await sb.from("reports").update({status:"done"}).eq("id",r.id);toast("Жалоба закрыта");loadReports();countBadges()});
+      if(v.id){const lk=el("a","btn btn-sm btn-ghost","Вакансия ↗");lk.href="vacancy.html?id="+v.id;lk.target="_blank";lk.rel="noopener";lk.style.cssText="text-decoration:none;color:inherit;border:1px solid var(--line)";a.append(lk)}
+      c.append(a);list.append(c);
+    }
+  }
+
+  // вопросы к Newi
+  let ctab="open";
+  $$("#ctabs .chip").forEach(b=>b.onclick=()=>{ctab=b.dataset.c;$$("#ctabs .chip").forEach(x=>x.setAttribute("aria-pressed",x===b));loadChat()});
+  async function loadChat(){
+    if(ctab==="threads")return loadThreads();
+    $("#cstatus").textContent="Загружаю…";
+    const mk=cols=>{let q=sb.from("site_chat").select(cols).order("created_at",{ascending:false}).limit(150);if(ctab==="open")q=q.is("a",null);return q};
+    let {data,error}=await mk("id,created_at,q,a,answered_at,session,who_name,who_tg");
+    if(error&&/who_/.test(error.message||""))({data,error}=await mk("id,created_at,q,a,answered_at,session"));   // база ещё без migration-15
+    const list=$("#clist");list.textContent="";
+    if(error){$("#cstatus").textContent="Не загрузилось. Выполнен ли migration-3.sql?";return}
+    $("#cstatus").textContent=data.length+" шт.";
+    if(!data.length){list.append(el("div","empty",ctab==="open"?"Все вопросы отвечены.":"Вопросов пока нет."));return}
+    for(const m of data){
+      const c=el("article","card open");
+      const left=el("div");left.style.minWidth="0";left.append(el("h3",null,"❓ "+m.q));
+      const who=el("div","where");
+      if(m.who_name||m.who_tg){who.append((m.who_name?"👤 "+m.who_name:"👤")+" ");if(m.who_tg){const t=el("a",null,"@"+m.who_tg);t.href="https://t.me/"+m.who_tg;t.target="_blank";t.rel="noopener";who.append(t," ")}who.append("· #"+m.session.slice(0,6))}
+      else who.textContent="посетитель #"+m.session.slice(0,6)+" · не представился";
+      left.append(who);
+      c.append(left,el("div","date",new Date(m.created_at).toLocaleString("ru-RU",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})));
+      if(m.a)c.append(el("p","desc","💬 "+m.a));
+      const a=el("div","row-actions");const inp=document.createElement("input");inp.type="text";inp.placeholder=m.a?"Исправить ответ":"Ответить самому";inp.style.flex="1 1 220px";
+      const b=el("button","btn btn-sm btn-primary","Отправить");b.type="button";
+      b.onclick=async()=>{const t=inp.value.trim();if(!t)return;const {error}=await sb.from("site_chat").update({a:t,answered_at:new Date().toISOString()}).eq("id",m.id);toast(error?"Не сохранилось":"Ответ отправлен посетителю");loadChat();countBadges()};
+      a.append(inp,b);c.append(a);list.append(c);
+    }
+  }
+
+  // переписки соискатель ↔ работодатель (шаг 26): модератор видит всё, подозрительное — сверху
+  let dtab="bad";
+  $$("#dmtabs .chip").forEach(b=>b.onclick=()=>{dtab=b.dataset.d;$$("#dmtabs .chip").forEach(x=>x.setAttribute("aria-pressed",x===b));loadDm()});
+  const dmRisk=(t,age)=>{if(/^🛡 Модератор/.test(t))return [];let f=[];try{f=window.nrScam?nrScam({description:t,age_min:age||14}):[]}catch(_){}
+    if(/код из смс|данные карты|cvv|номер карты|фото паспорт|скинь паспорт|пришли паспорт|переведи (мне|деньги)|оплат\S* (за )?(оформлен|форм|обучен)|залог|в личку|whatsapp|ватсап|приходи один|никому не говори|ночью|к себе домой/i.test(t))f.push("опасная просьба");return f};
+  async function dmData(){
+    const {data,error}=await sb.from("app_messages").select("id,created_at,from_emp,from_mod,held,body,application_id,applications(name,age,contact,status,chat_locked,vacancies(id,title,company,status))").order("id",{ascending:false}).limit(1000);
+    if(error&&/chat_locked|held|from_mod/.test(error.message||""))return dmData0();   // база ещё без шага 29
+    if(error)return {error};
+    const th={};for(const m of data){const k=m.application_id;(th[k]=th[k]||{id:k,ap:m.applications||{},msgs:[]}).msgs.push(m)}
+    const all=Object.values(th).map(t=>{t.msgs.reverse();t.flags=[...new Set(t.msgs.filter(m=>m.from_emp&&!m.from_mod).flatMap(m=>dmRisk(m.body,t.ap.age)))];t.last=t.msgs[t.msgs.length-1];return t});
+    all.sort((a,b)=>(b.flags.length>0)-(a.flags.length>0)||b.last.id-a.last.id);return {all};
+  }
+  async function dmData0(){const {data,error}=await sb.from("app_messages").select("id,created_at,from_emp,body,application_id,applications(name,age,contact,status,vacancies(id,title,company,status))").order("id",{ascending:false}).limit(1000);
+    if(error)return {error};const th={};for(const m of data){const k=m.application_id;(th[k]=th[k]||{id:k,ap:m.applications||{},msgs:[]}).msgs.push(m)}
+    const all=Object.values(th).map(t=>{t.msgs.reverse();t.flags=[...new Set(t.msgs.filter(m=>m.from_emp).flatMap(m=>dmRisk(m.body,t.ap.age)))];t.last=t.msgs[t.msgs.length-1];return t});
+    all.sort((a,b)=>(b.flags.length>0)-(a.flags.length>0)||b.last.id-a.last.id);return {all,old:true}}
+  async function dmBadge(){try{const r=await dmData();const n=(r.all||[]).filter(t=>t.flags.length).length;const b=$("#dmBadge");b.textContent=n;b.hidden=!n}catch(_){}}
+  async function loadDm(){
+    $("#dmstatus").textContent="Загружаю…";const list=$("#dmlist");list.textContent="";
+    const r=await dmData();if(r.error){$("#dmstatus").textContent=/app_messages/.test(r.error.message||"")?"База ещё без переписок: скажи Неви «выполни поручения Клода».":"Не загрузилось: "+r.error.message;return}
+    const rows=dtab==="bad"?r.all.filter(t=>t.flags.length):r.all;
+    $("#dmstatus").textContent=rows.length+" переписок";
+    if(!rows.length){list.append(el("div","empty",dtab==="bad"?"Подозрительных переписок нет 👍":"Переписок пока нет."));return}
+    for(const t of rows){
+      const v=t.ap.vacancies||{},c=el("article","card"+(t.flags.length?" open":""));
+      const left=el("div");left.style.minWidth="0";
+      left.append(el("h3",null,(t.flags.length?"⚠ ":"")+(v.company||"Работодатель")+" ↔ "+(t.ap.name||"соискатель")+(t.ap.age?", "+t.ap.age+" лет":"")),
+        el("div","where","«"+(v.title||"вакансия")+"» · "+t.msgs.length+" сообщ. · анкета: "+({new:"новая",accepted:"принят",rejected:"отказ"}[t.ap.status]||"")+(v.status&&v.status!=="approved"?" · вакансия снята":"")));
+      if(t.flags.length)left.append(el("p","err","Похоже на обман: "+t.flags.join("; ")));
+      c.append(left,el("div","date",new Date(t.last.created_at).toLocaleString("ru-RU",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})));
+      const box=el("div");box.style.cssText="grid-column:1/-1;display:flex;flex-direction:column;gap:6px;margin-top:8px;max-height:340px;overflow:auto";
+      for(const m of t.msgs){const mod=m.from_mod||/^🛡 Модератор/.test(m.body);const f=!mod&&m.from_emp&&dmRisk(m.body,t.ap.age).length;const d=el("div",null,(mod?m.body:(m.from_emp?"🏢 ":"🧑 ")+m.body)+(m.held?"\n⏳ задержано — соискатель не видит, реши в боте":""));
+        d.style.cssText="max-width:88%;padding:7px 11px;border-radius:12px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;"+(mod?"align-self:center;background:color-mix(in srgb,var(--good) 14%,transparent);border:1px solid var(--good)":m.from_emp?"align-self:flex-start;background:var(--bg);border:1px solid "+(f?"var(--danger)":"var(--line)"):"align-self:flex-end;background:var(--chip)");box.append(d)}
+      if(t.ap.chat_locked)box.append(el("p","err","⏸ Переписка остановлена модератором"));
+      c.append(box);
+      // вмешаться: написать от модератора (видят оба), шаблон-предупреждение, остановить переписку
+      const a=el("div","row-actions");a.style.flexWrap="wrap";
+      const inp=document.createElement("textarea");inp.rows=2;inp.maxLength=1000;inp.placeholder="Написать в переписку от модератора — увидят и соискатель, и работодатель";inp.style.cssText="flex:1 1 100%;min-height:54px";
+      const tpl=el("button","btn btn-sm btn-ghost","⚠ Шаблон: обман");tpl.type="button";tpl.onclick=()=>{inp.value="Не плати работодателю и не отправляй паспорт, данные карты или коды из СМС — честный работодатель так не делает. Если просят — напиши в поддержку New.работа.";inp.focus()};
+      const w=el("button","btn btn-sm btn-primary","🛡 Написать от модератора");w.type="button";
+      w.onclick=async()=>{const b=inp.value.trim();if(!b)return;w.disabled=true;
+        let {error}=await sb.from("app_messages").insert({application_id:t.id,from_emp:false,from_mod:true,body:"🛡 Модератор New.работа: "+b,notified:false});
+        if(error&&/from_mod/.test(error.message||""))({error}=await sb.from("app_messages").insert({application_id:t.id,from_emp:true,body:"🛡 Модератор New.работа: "+b,notified:false}));
+        w.disabled=false;toast(error?"Не отправилось: "+error.message:"Сообщение в переписке — увидят оба");if(!error)loadDm()};
+      a.append(inp,tpl,w);
+      if(!r.old){const lk=!!t.ap.chat_locked;const x=el("button","btn btn-sm"+(lk?" btn-primary":""),lk?"▶ Открыть переписку":"⏸ Остановить переписку");x.type="button";
+        x.onclick=async()=>{if(!lk&&!confirm("Остановить переписку? Ни соискатель, ни работодатель не смогут писать, пока не откроешь."))return;
+          const {error}=await sb.from("applications").update({chat_locked:!lk}).eq("id",t.id);toast(error?"Не вышло: "+error.message:lk?"Переписка снова открыта":"Переписка остановлена");loadDm()};a.append(x)}
+      if(v.id&&v.status==="approved"){const x=el("button","btn btn-sm","Снять вакансию");x.type="button";x.onclick=async()=>{if(!confirm("Снять вакансию «"+v.title+"»?"))return;await sb.from("vacancies").update({status:"rejected"}).eq("id",v.id);toast("Вакансия снята");loadDm()};a.append(x)}
+      c.append(a);list.append(c);
+    }
+    dmBadge();
+  }
+
+  // отзывы
+  let rvtab="pending";
+  $$("#rvtabs .chip").forEach(b=>b.onclick=()=>{rvtab=b.dataset.rv;$$("#rvtabs .chip").forEach(x=>x.setAttribute("aria-pressed",x===b));loadReviews()});
+  async function loadReviews(){
+    $("#rvstatus").textContent="Загружаю…";
+    const {data,error}=await sb.from("reviews").select("*").eq("status",rvtab).order("created_at",{ascending:false}).limit(200);
+    const list=$("#rvlist");list.textContent="";
+    if(error){$("#rvstatus").textContent="Не загрузилось. Выполнен ли migration-5.sql?";return}
+    $("#rvstatus").textContent=data.length+" шт.";
+    if(!data.length){list.append(el("div","empty",rvtab==="pending"?"Новых отзывов нет.":"Пусто."));return}
+    for(const r of data){
+      const c=el("article","card open");const left=el("div");left.style.minWidth="0";
+      left.append(el("h3",null,"★".repeat(r.rating)+" "+r.company),el("div","where",(r.author||"аноним")+(r.verified?" · ✓ работал(а) здесь (отклик принят)":" · без подтверждения")));
+      c.append(left,el("div","date",new Date(r.created_at).toLocaleString("ru-RU",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})),el("p","desc",r.body));
+      const a=el("div","row-actions");const mk=(t,cls,fn)=>{const b=el("button","btn btn-sm "+cls,t);b.type="button";b.onclick=fn;a.append(b)};
+      const set=async s=>{const {error}=await sb.from("reviews").update({status:s}).eq("id",r.id);toast(error?"Не сохранилось":s==="approved"?"Опубликован":"Отклонён");loadReviews();countBadges()};
+      if(r.status!=="approved")mk("Опубликовать","ok",()=>set("approved"));
+      if(r.status!=="rejected")mk("Отклонить","btn-ghost",()=>set("rejected"));
+      mk("Удалить","btn-ghost",async()=>{await sb.from("reviews").delete().eq("id",r.id);toast("Удалён");loadReviews()});
+      c.append(a);list.append(c);
+    }
+  }
+
+  // переписки: весь диалог с каждым человеком — с сайта (Newi) и из Telegram-бота
+  const tfmt=d=>new Date(d).toLocaleString("ru-RU",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
+  const BY={newi:"Newi",owner:"ты",faq:"готовый ответ"};
+  async function loadThreads(){
+    $("#cstatus").textContent="Загружаю переписки…";const list=$("#clist");list.textContent="";
+    let site=await sb.from("site_chat").select("id,created_at,q,a,answered_at,session,who_name,who_tg").order("created_at",{ascending:false}).limit(600);
+    if(site.error&&/who_/.test(site.error.message||""))site=await sb.from("site_chat").select("id,created_at,q,a,answered_at,session").order("created_at",{ascending:false}).limit(600);
+    const bot=await sb.from("bot_questions").select("id,created_at,chat_id,name,username,q,a,answered_at,answered_by").order("created_at",{ascending:false}).limit(600);
+    const th=new Map();
+    const add=(key,src,who,tg,row)=>{let t=th.get(key);if(!t){t={key,src,who:"",tg:"",rows:[],last:0,open:0};th.set(key,t)}
+      if(who&&!t.who)t.who=who;if(tg&&!t.tg)t.tg=tg;t.rows.push(row);t.last=Math.max(t.last,new Date(row.created_at).getTime(),row.answered_at?new Date(row.answered_at).getTime():0);if(!row.a)t.open++};
+    (site.data||[]).forEach(r=>add("s:"+r.session,"сайт",r.who_name,r.who_tg,r));
+    (bot.data||[]).forEach(r=>add("b:"+r.chat_id,"Telegram",r.name,r.username,r));
+    const all=[...th.values()].sort((a,b)=>b.last-a.last);
+    $("#cstatus").textContent=all.length?all.length+" собесед."+(site.error?" · сайт не загрузился":"")+(bot.error?" · бот не загрузился":""):"";
+    if(!all.length){list.append(el("div","empty","Переписок пока нет."));return}
+    for(const t of all){
+      t.rows.sort((a,b)=>new Date(a.created_at)-new Date(b.created_at));
+      const c=el("article","card open thread");const left=el("div");left.style.minWidth="0";
+      const h=el("h3",null,"👤 "+(t.who||(t.src==="сайт"?"посетитель #"+t.key.slice(2,8):"без имени")));
+      if(t.tg){h.append(" ");const a=el("a",null,"@"+t.tg);a.href="https://t.me/"+t.tg;a.target="_blank";a.rel="noopener";h.append(a)}
+      h.append(el("span","src-tag",t.src));left.append(h,el("div","where",t.rows.length+" сообщ."+(t.open?" · без ответа: "+t.open:"")));
+      c.append(left,el("div","date",tfmt(t.last)));
+      const box=el("div","msgs");const LIM=8;let showAll=false;
+      const draw=()=>{box.textContent="";const rows=showAll?t.rows:t.rows.slice(-LIM);
+        if(!showAll&&t.rows.length>LIM){const m=el("button","link more","Показать всю переписку ("+t.rows.length+")");m.type="button";m.onclick=()=>{showAll=true;draw()};box.append(m)}
+        for(const r of rows){
+          const i=el("div","msg in",r.q);i.append(el("small",null,tfmt(r.created_at)));box.append(i);
+          if(r.a){const o=el("div","msg out",r.a);o.append(el("small",null,(t.src==="сайт"?(r.answered_by?BY[r.answered_by]||r.answered_by:"ответ"):(BY[r.answered_by]||"ответ"))+(r.answered_at?" · "+tfmt(r.answered_at):"")));box.append(o)}
+        }};
+      draw();c.append(box);
+      // ответить: на сайте — в последний вопрос без ответа; в Telegram — через бота (ответь реплаем) или в личку
+      const act=el("div","row-actions");
+      const pend=[...t.rows].reverse().find(r=>!r.a);
+      if(t.src==="сайт"&&pend){
+        const inp=document.createElement("input");inp.type="text";inp.placeholder="Ответить на «"+pend.q.slice(0,40)+"»";inp.style.flex="1 1 220px";
+        const b=el("button","btn btn-sm btn-primary","Отправить");b.type="button";
+        b.onclick=async()=>{const v=inp.value.trim();if(!v)return;const {error}=await sb.from("site_chat").update({a:v,answered_at:new Date().toISOString()}).eq("id",pend.id);toast(error?"Не сохранилось":"Ответ отправлен — посетитель увидит его на сайте");loadThreads();countBadges()};
+        act.append(inp,b);
+      } else if(t.src==="Telegram"){
+        if(t.tg){const a=el("a","btn btn-sm btn-ghost","Написать @"+t.tg+" в Telegram");a.href="https://t.me/"+t.tg;a.target="_blank";a.rel="noopener";act.append(a)}
+        if(pend)act.append(el("span","date","Чтобы ответ ушёл от бота — ответь реплаем на его сообщение с этим вопросом в Telegram."));
+      }
+      if(act.childNodes.length)c.append(act);
+      list.append(c);
+    }
+  }
+
+  // заказы продвижения
+  const PROD={top7:"В топ на 7 дней",urgent:"Срочно + пост в канале",verify:"Проверка ✓ на год",business:"Бизнес на месяц",shift:"Смена под ключ"};
+  const SHT={hourly:"обычная смена",split:"сплит 4+4 — два человека по половине смены",task:"разовая задача (ГПХ / самозанятый), оплата за результат",adult:"полная смена, только 18+"};
+  const SHST={search:"🔎 ищем человека",confirmed:"🤝 кандидат подтвердил выход",done:"✅ отработал",no_show:"⚠️ не вышел — нужна замена",replaced:"🔁 замена вышла",cancelled:"✖ отменена"};
+  let otab="new",okind="all";
+  $$("#ordtabs .chip").forEach(b=>b.onclick=()=>{otab=b.dataset.o;$$("#ordtabs .chip").forEach(x=>x.setAttribute("aria-pressed",x===b));loadOrders()});
+  $$("#ordkind .chip").forEach(b=>b.onclick=()=>{okind=b.dataset.k;$$("#ordkind .chip").forEach(x=>x.setAttribute("aria-pressed",x===b));loadOrders()});
+  const rub=n=>(n||0).toLocaleString("ru-RU")+" ₽";
+  const dtl=d=>new Date(d).toLocaleString("ru-RU",{weekday:"short",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
+  // доход: что уже оплачено, что выставлено/ждёт оплаты и что ещё в поиске (потенциал). Работнику деньги платит бизнес напрямую — тут только наша комиссия.
+  async function loadIncome(){
+    const box=$("#incomeBody");if(!box)return;
+    const {data,error}=await sb.from("orders").select("product,status,shift_status,price,paid_at,created_at").neq("status","cancelled").limit(3000);
+    if(error){box.textContent="Не посчиталось: "+(error.message||"ошибка базы");return}
+    const m0=new Date();m0.setDate(1);m0.setHours(0,0,0,0);
+    let paidAll=0,paidMonth=0,nPaid=0,toCollect=0,nCollect=0,inSearch=0,nSearch=0;
+    for(const o of data){const p=o.price||0;
+      if(o.status==="paid"){paidAll+=p;nPaid++;if(o.paid_at&&new Date(o.paid_at)>=m0)paidMonth+=p}
+      else if(o.status==="invoiced"||(o.product==="shift"&&["confirmed","replaced","done"].includes(o.shift_status))){toCollect+=p;nCollect++}
+      else if(o.product==="shift"&&o.shift_status==="search"){inSearch+=p;nSearch++}}
+    const avg=nPaid?Math.round(paidAll/nPaid):0;
+    box.textContent="";
+    const line=(t,v,s)=>{const d=el("div");d.style.cssText="display:flex;justify-content:space-between;gap:10px";d.append(el("span",null,t),el("b",null,v+(s?" · "+s:"")));box.append(d)};
+    line("В этом месяце оплачено",rub(paidMonth));line("Оплачено за всё время",rub(paidAll),nPaid+" шт.");
+    line("Ждёт оплаты (кандидат найден или счёт выставлен)",rub(toCollect),nCollect+" шт.");
+    line("Ещё в поиске (потенциал)",rub(inSearch),nSearch+" смен");
+    if(avg)line("Средний заказ",rub(avg));
+  }
+  async function loadOrders(){
+    loadIncome();
+    $("#ordstatus").textContent="Загружаю…";
+    let q=sb.from("orders").select("*, vacancies(title,city,contact)").eq("status",otab);
+    if(okind==="shift")q=q.eq("product","shift");else if(okind==="promo")q=q.neq("product","shift");
+    q=okind==="shift"?q.order("shift_at",{ascending:true}):q.order("created_at",{ascending:false});
+    const {data,error}=await q.limit(200);
+    const list=$("#ordlist");list.textContent="";
+    if(error){$("#ordstatus").textContent="Не загрузилось: "+(error.message||"ошибка базы");return}
+    const sum=data.reduce((s,o)=>s+o.price,0);$("#ordstatus").textContent=data.length?data.length+" шт. на "+rub(sum):"";
+    if(!data.length){list.append(el("div","empty",otab==="new"?"Новых заказов нет.":"Пусто."));return}
+    for(const o of data){
+      if(o.product==="shift"){list.append(shiftCard(o));continue}
+      const v=o.vacancies||{};const c=el("article","card open");const left=el("div");left.style.minWidth="0";
+      left.append(el("h3",null,(PROD[o.product]||o.product)+" · "+o.price.toLocaleString("ru-RU")+" ₽"),el("div","where","«"+(v.title||"?")+"»"+(v.city?", "+v.city:"")+" · заказ "+o.id.slice(0,8)));
+      c.append(left,el("div","date",new Date(o.created_at).toLocaleString("ru-RU",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})));
+      c.append(el("p","desc","Связь: "+(o.contact||v.contact||"—")+(o.paid_at?"\nОплачен: "+new Date(o.paid_at).toLocaleString("ru-RU"):"")));
+      const a=el("div","row-actions");const mk=(t,cls,fn)=>{const b=el("button","btn btn-sm "+cls,t);b.type="button";b.onclick=fn;a.append(b)};
+      const set=async s=>{const {error}=await sb.from("orders").update({status:s}).eq("id",o.id);toast(error?"Не сохранилось":s==="paid"?"Оплачено — услуга включена":"Сохранено");loadOrders();countBadges()};
+      if(o.status==="new")mk("Отправил, как оплатить","btn-ghost",()=>set("invoiced"));
+      if(o.status!=="paid")mk("✅ Оплачено","ok",()=>set("paid"));
+      if(o.status!=="cancelled"&&o.status!=="paid")mk("Отменить","btn-ghost",()=>set("cancelled"));
+      mk("Открыть вакансию","btn-ghost",()=>window.open("vacancy.html?id="+o.vacancy_id,"_blank"));
+      c.append(a);list.append(c);
+    }
+  }
+
+  // карточка «Смены под ключ»
+  function shiftCard(o){
+    const c=el("article","card open");const left=el("div");left.style.minWidth="0";
+    const day=o.days_total>1?" · день "+o.day_no+" из "+o.days_total:(o.day_no>1?" · день "+o.day_no:"");
+    left.append(el("h3",null,"🧩 "+(o.company||"Компания")+" · комиссия "+rub(o.price)),
+      el("div","where",(o.shift_at?dtl(o.shift_at):"дата?")+(o.shift_hours?" · "+o.shift_hours+" ч":"")+day+" · заказ "+o.id.slice(0,8)));
+    c.append(left,el("div","date",new Date(o.created_at).toLocaleString("ru-RU",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})));
+    const lines=[
+      "Статус: "+(SHST[o.shift_status]||o.shift_status),
+      "Формат: "+(SHT[o.shift_type]||SHT.hourly),
+      o.result?"Результат: "+o.result:"",
+      o.schedule?"График: "+o.schedule:"",
+      o.age_min?"Возраст: с "+o.age_min+" лет":"",
+      "Адрес: "+[o.city,o.address].filter(Boolean).join(", "),
+      o.task?"Задача: "+o.task:"",
+      (o.shift_type==="task"?"Исполнителю за результат: ":"Работнику на руки: ")+rub(o.worker_pay)+(o.people>1?" × "+o.people+" чел.":"")+" — платит бизнес сам",
+      "Комиссия New.работа: "+rub(o.price)+(o.shift_type==="split"?" (за пару)":o.people>1?" ("+rub(o.price/o.people)+" × "+o.people+")":""),
+      [o.with_friend?"👫 можно вдвоём с другом":"",o.is_urgent?"🔥 срочно (через 2 часа)":""].filter(Boolean).join(" · "),
+      o.candidate?"Кто выходит: "+o.candidate:"",
+      "Связь: "+(o.contact||"—"),
+      o.paid_at?"Оплачен: "+new Date(o.paid_at).toLocaleString("ru-RU"):"",
+      o.admin_note?"Заметка: "+o.admin_note:""
+    ].filter(Boolean);
+    c.append(el("p","desc",lines.join("\n")));
+    const a=el("div","row-actions");const mk=(t,cls,fn)=>{const b=el("button","btn btn-sm "+cls,t);b.type="button";b.onclick=fn;a.append(b)};
+    const upd=async(row,msg)=>{const {error}=await sb.from("orders").update(row).eq("id",o.id);toast(error?"Не сохранилось":msg||"Сохранено");loadOrders();countBadges()};
+    if(o.shift_status==="search"||o.shift_status==="no_show")mk("🤝 Кандидат подтвердил","ok",()=>{
+      const who=prompt("Кто выходит? (имя, @ник или телефон)",o.candidate||"");if(who===null)return;
+      upd({shift_status:o.shift_status==="no_show"?"replaced":"confirmed",candidate:who.trim().slice(0,200)||o.candidate,status:o.status==="new"?"invoiced":o.status},"Отметил. Отправь работодателю, как оплатить "+rub(o.price))});
+    const found=o.shift_status!=="search";   // комиссию берём только после подтверждения кандидата
+    if(found&&o.status==="new")mk("Отправил, как оплатить","btn-ghost",()=>upd({status:"invoiced"}));
+    if(found&&o.status!=="paid"&&o.status!=="cancelled")mk("✅ Оплачено "+rub(o.price),"ok",()=>upd({status:"paid"},"Оплачено — не забудь чек в «Мой налог»"));
+    if(["confirmed","replaced"].includes(o.shift_status)){
+      mk("Отработал","btn-ghost",()=>upd({shift_status:"done"}));
+      mk("Не вышел → замена","btn-ghost",()=>upd({shift_status:"no_show"},"Ищем замену бесплатно"));
+    }
+    if(o.status!=="cancelled")mk("➕ Продлить на завтра","btn-ghost",async()=>{
+      if(!confirm("Создать заказ на следующий день? Комиссия "+rub(o.price)))return;
+      const {error}=await sb.rpc("shift_order_repeat",{oid:o.id});toast(error?"Не получилось: "+error.message:"Добавлен следующий день");loadOrders();countBadges()});
+    if(o.status!=="cancelled"&&!/Опубликовано/.test(o.admin_note||""))mk("📣 Опубликовать для подростков","btn-ghost",async()=>{
+      if(!confirm("Показать эту смену в «Мероприятиях»? Подростки запишутся через бота. Контакт работодателя не публикуется."))return;
+      const t=(o.time_from&&o.time_to?o.time_from+"–"+o.time_to:o.shift_hours?o.shift_hours+" ч":"");
+      const desc=[o.task,t?"Время: "+t:"",o.worker_pay?"Оплата: "+rub(o.worker_pay)+" за смену, на руки после смены":"",o.age_min?"Возраст: с "+o.age_min+" лет":"",o.with_friend?"Можно вдвоём с другом 👫":"",o.is_urgent?"Срочно 🔥":"","Запись через бота New.работа — мы подтвердим выход."].filter(Boolean).join("\n");
+      const row={title:((o.shift_type==="adult"?"18+ · ":"")+(o.shift_type==="task"?"Задача: ":"Смена: ")+(o.task||o.company||"подработка")).slice(0,120),starts_at:o.shift_at,place:(o.address||"").slice(0,160)||null,city:(o.city||"").slice(0,40)||null,kind:"Смена",description:desc.slice(0,2000),capacity:o.people*(o.with_friend?2:1),published:true};
+      if(row.place){const geo=await (window.NRGeo&&NRGeo.addr(row.city,row.place));if(geo){row.lat=geo.lat;row.lng=geo.lng}}
+      const {data,error}=await evSave(row,null);
+      if(error){toast("Не получилось: "+error.message);return}
+      upd({admin_note:((o.admin_note?o.admin_note+"\n":"")+"Опубликовано: events.html#e-"+data.id).slice(0,600)},"Опубликовано в «Мероприятиях»")});
+    mk("Заметка","btn-ghost",()=>{const t=prompt("Заметка для себя",o.admin_note||"");if(t!==null)upd({admin_note:t.trim().slice(0,600)||null})});
+    if(o.status!=="cancelled"&&o.status!=="paid")mk("Отменить","btn-ghost",()=>{if(confirm("Отменить смену?"))upd({status:"cancelled",shift_status:"cancelled"})});
+    c.append(a);return c;
+  }
+
+  // мероприятия
+  let evEdit=null;
+  function evClear(){evEdit=null;$("#evForm").reset();$("#ev-pub").checked=true;$("#evFormTitle").textContent="Новое мероприятие"}
+  $("#evReset").onclick=evClear;
+  const localDT=d=>{const x=new Date(d);x.setMinutes(x.getMinutes()-x.getTimezoneOffset());return x.toISOString().slice(0,16)};
+  $("#evForm").addEventListener("submit",async e=>{
+    e.preventDefault();
+    const row={title:$("#ev-title").value.trim(),starts_at:new Date($("#ev-at").value).toISOString(),kind:$("#ev-kind").value,city:$("#ev-city").value.trim()||null,place:$("#ev-place").value.trim()||null,
+      capacity:parseInt($("#ev-cap").value,10)||null,link:$("#ev-link").value.trim()||null,description:$("#ev-desc").value.trim()||null,published:$("#ev-pub").checked};
+    // точка на карте: адрес новый/поменялся (или точки ещё нет) — ищем; не нашёлся при смене адреса — стираем старую
+    const was=evEdit&&evRows[evEdit],moved=!was||(was.place||null)!==row.place||(was.city||null)!==row.city;
+    let geo=null;if(row.place&&(moved||was.lat==null))geo=await (window.NRGeo&&NRGeo.addr(row.city,row.place));
+    if(geo){row.lat=geo.lat;row.lng=geo.lng}else if(moved&&was){row.lat=null;row.lng=null}
+    const {error}=await evSave(row,evEdit);
+    if(error){toast("Не сохранилось. Выполнен ли migration-5.sql?");return}
+    toast((evEdit?"Сохранено":"Мероприятие добавлено")+(row.place?(geo?" · 📍 адрес найден на карте":moved?" · адрес на карте не нашёлся (будет по городу)":""):""));evClear();loadEvents();
+  });
+  // сохранить мероприятие; база ещё без шага 17 (нет lat/lng) — сохраняем без точки
+  let evRows={};
+  async function evSave(row,id){
+    const go=r=>id?sb.from("events").update(r).eq("id",id).select("id").single():sb.from("events").insert(r).select("id").single();
+    let res=await go(row);
+    if(res.error&&"lat" in row&&/lat|lng|column/i.test(res.error.message||"")){const r={...row};delete r.lat;delete r.lng;res=await go(r)}
+    return res;
+  }
+  async function loadEvents(){
+    $("#evstatus").textContent="Загружаю…";
+    const {data,error}=await sb.from("events").select("*, event_signups(name,contact,age,created_at,chat_id)").order("starts_at",{ascending:false}).limit(100);
+    const list=$("#evlist");list.textContent="";
+    if(error){$("#evstatus").textContent="Не загрузилось. Выполнен ли migration-5.sql?";return}
+    $("#evstatus").textContent=data.length?data.length+" мероприятий":"";
+    if(!data.length){list.append(el("div","empty","Мероприятий пока нет. Добавь первое — оно появится на странице «Мероприятия»."));return}
+    const bot=(st.settings.bot_username||"").replace(/^@/,"");
+    evRows={};
+    for(const ev of data){evRows[ev.id]=ev;
+      const past=new Date(ev.starts_at)<new Date();const s=ev.event_signups||[];
+      const c=el("article","card open");const left=el("div");left.style.minWidth="0";
+      left.append(el("h3",null,(past?"✓ ":"")+ev.title+(ev.published?"":" (скрыто)")),el("div","where",[ev.kind,new Date(ev.starts_at).toLocaleString("ru-RU",{day:"numeric",month:"long",hour:"2-digit",minute:"2-digit"}),ev.city,ev.place,ev.place?(ev.lat!=null?"📍 на карте":"📍 точки нет"):""].filter(Boolean).join(" · ")));
+      c.append(left,el("div","date","записано: "+s.length+(ev.capacity?" / "+ev.capacity:"")));
+      if(s.length)c.append(el("p","desc",s.map((x,i)=>(i+1)+". "+x.name+(x.age?", "+x.age:"")+" — "+x.contact).join("\n")));
+      const a=el("div","row-actions");const mk=(t,cls,fn)=>{const b=el("button","btn btn-sm "+cls,t);b.type="button";b.onclick=fn;a.append(b)};
+      mk("Изменить","btn-ghost",()=>{evEdit=ev.id;$("#evFormTitle").textContent="Изменить: "+ev.title;$("#ev-title").value=ev.title;$("#ev-at").value=localDT(ev.starts_at);$("#ev-kind").value=ev.kind;$("#ev-city").value=ev.city||"";$("#ev-place").value=ev.place||"";$("#ev-cap").value=ev.capacity||"";$("#ev-link").value=ev.link||"";$("#ev-desc").value=ev.description||"";$("#ev-pub").checked=ev.published;window.scrollTo({top:0,behavior:"smooth"})});
+      if(s.length)mk("Скопировать список","btn-ghost",()=>{navigator.clipboard.writeText(s.map(x=>[x.name,x.age||"",x.contact].join("\t")).join("\n")).then(()=>toast("Список скопирован — вставь в таблицу"),()=>toast("Не получилось скопировать"))});
+      if(bot)mk("Ссылка записи в бот","btn-ghost",()=>{const u="https://t.me/"+bot+"?start=ev_"+ev.id;navigator.clipboard.writeText(u).then(()=>toast("Скопировано: "+u),()=>toast(u))});
+      mk("Удалить","btn-ghost",async b=>{const x=b.currentTarget;if(x.dataset.sure!=="1"){x.dataset.sure="1";x.textContent="Точно удалить?";return}await sb.from("events").delete().eq("id",ev.id);toast("Удалено");loadEvents()});
+      c.append(a);list.append(c);
+    }
+  }
+
+  // настройки
+  async function loadSettings(){const {data}=await sb.from("settings").select("data").eq("id",1).maybeSingle();st.settings=data?.data||{}}
+  function fillSettings(){
+    const s=st.settings;
+    $("#st-open").checked=s.submissions_open!==false;$("#st-tagline").value=s.tagline||"";$("#st-banner-on").checked=!!s.banner_on;
+    $("#st-banner").value=s.banner||"";$("#st-support").value=s.support||"";$("#st-days").value=s.hide_after_days??60;$("#setErr").hidden=true;
+    $("#st-chat").checked=s.chat_on!==false;$("#st-bot").value=s.bot_username||"";$("#st-metrika").value=s.metrika_id||"";
+    $("#st-about").value=s.about_text||"";$("#st-owner").value=s.about_owner||"";$("#st-email").value=s.contact_email||"";
+    const p=s.prices||{};["top7","urgent","verify","business","shift","shift_adult"].forEach(k=>$("#pr-"+k).value=p[k]??"");$("#st-pay").value=s.pay_info||"";sb.from("pay_secret").select("info").eq("id",1).maybeSingle().then(({data:ps})=>{if(ps&&ps.info)$("#st-pay").value=ps.info});$("#st-paid").checked=s.paid_on===true;
+  }
+  $("#setForm").addEventListener("submit",async e=>{
+    e.preventDefault();
+    const days=parseInt($("#st-days").value,10);
+    const data={submissions_open:$("#st-open").checked,tagline:$("#st-tagline").value.trim(),banner_on:$("#st-banner-on").checked,banner:$("#st-banner").value.trim(),support:$("#st-support").value.trim(),hide_after_days:isNaN(days)||days<0?0:days,
+      chat_on:$("#st-chat").checked,bot_username:$("#st-bot").value.trim().replace(/^@/,""),metrika_id:$("#st-metrika").value.replace(/\D/g,""),
+      about_text:$("#st-about").value.trim(),about_owner:$("#st-owner").value.trim(),contact_email:$("#st-email").value.trim(),paid_on:$("#st-paid").checked};
+    const payInfo=$("#st-pay").value.trim();   // шаг 33: реквизиты — в закрытую таблицу, видит только заказавший
+    const prices={};["top7","urgent","verify","business","shift","shift_adult"].forEach(k=>{const v=parseInt($("#pr-"+k).value,10);if(v>=0)prices[k]=v});data.prices=prices;
+    Object.keys(st.settings).forEach(k=>{if(!(k in data))data[k]=st.settings[k]});   // ключи, которые ставит Newi, не теряем
+    delete data.pay_info;
+    {const {error:pe}=await sb.from("pay_secret").upsert({id:1,info:payInfo,updated_at:new Date().toISOString()});if(pe&&!/pay_secret/.test(pe.message||""))toast("Реквизиты не сохранились: "+pe.message);if(pe&&/pay_secret/.test(pe.message||""))data.pay_info=payInfo}   // база без шага 33 — по-старому
+    const {error}=await sb.from("settings").update({data,updated_at:new Date().toISOString()}).eq("id",1);
+    if(error){const er=$("#setErr");er.textContent="Не получилось сохранить. Выполнен ли SQL из migration-2-admin.sql?";er.hidden=false;return}
+    st.settings=data;toast("Настройки сохранены");
+  });
+
+  start();
+})();
+</script>
+</body>
+</html>
