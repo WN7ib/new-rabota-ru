@@ -51,6 +51,7 @@
     if(v.expires_at)tags.append(el("span","date t-exp",NR.expiryText(v.expires_at)));
     tags.append(el("span","date",ago(v.created_at)));
     c.append(tags);
+    if(v.work_address||v.lat!=null){const place=NR.workLink(v);place.style.gridColumn="1/-1";c.append(place)}
     if(v.description)c.append(el("p","desc",v.description));
     const ct=el("div","contact");ct.append(el("span","lbl","Отклик"),el("code",null,v.contact||"не указан"));c.append(ct);
     const act=el("div","actions");
@@ -65,24 +66,23 @@
   }
   function render(){
     const items=filtered(); list.textContent="";
+    const n=[state.age,state.type,state.weekend,state.split,state.adult,state.fav].filter(Boolean).length;
+    const summary=$("#moreFilters summary");if(summary)summary.textContent="Фильтры"+(n?" · выбрано "+n:" · возраст и график");
     if(!state.ready)return;
     if(!items.length){
       const box=el("div","empty");
-      if(!state.items.length){
-        box.className="empty empty-biz";
-        box.append(el("h3",null,"Вакансии скоро появятся"),el("p",null,"Мы только запустились. Подпишись на бота — пришлём первые вакансии и смены в твоём городе."));
-        const acts=el("div","acts");
-        {const link=NR.botLink(state.settings.bot_username,state.city);if(link){const a=el("a","btn btn-primary","🔔 Подписаться в боте");a.href=link;a.target="_blank";a.rel="noopener";acts.append(a)}}
-        {const a=el("a","btn btn-ghost","📢 Канал @NEWIrabota");a.href="https://t.me/NEWIrabota";a.target="_blank";a.rel="noopener";acts.append(a)}
-        {const a=el("a","btn btn-ghost","💬 Мы ВКонтакте");a.href="https://vk.ru/club243548676";a.target="_blank";a.rel="noopener";acts.append(a)}
-        box.append(acts,el("h3",null,"Ищете сотрудников 14–25 лет?"),el("p",null,"Разместите вакансию бесплатно или закажите «Смену под ключ»: найдём человека, проконтролируем выход и бесплатно заменим, если он не придёт."));
-        const acts2=el("div","acts");
-        if(state.settings.submissions_open!==false){const b=el("button","btn btn-primary","＋ Разместить смену или вакансию");b.type="button";b.onclick=chooseForm;acts2.append(b)}
-        {const a=el("a","btn btn-ghost","⚡ Заказать смену под ключ");a.href="business.html#shift";acts2.append(a)}
-        box.append(acts2);
+      if(state.failed){
+        box.append(el("h3",null,"Не удалось загрузить вакансии"),el("p",null,"Проверь интернет и попробуй ещё раз."));
+        const retry=el("button","btn btn-primary","Загрузить снова");retry.onclick=()=>location.reload();box.append(retry);
+      }else if(!state.items.length){
+        box.append(el("h3",null,"Готовим новые вакансии"),el("p",null,"Сейчас открытых вакансий нет. Пока можно подготовить резюме или посмотреть, как устроиться на первую работу."));
+        const link=NR.botLink(state.settings.bot_username,state.city);
+        const sub=el("a","btn btn-primary",link?"Получать вакансии в Telegram":"Открыть канал вакансий");sub.href=link||"https://t.me/NEWIrabota";sub.target="_blank";sub.rel="noopener";box.append(sub);
+        const prep=el("p"),cv=el("a",null,"Составить резюме"),pilot=el("a",null,"Работодателям Саратова");
+        cv.href="resume.html";pilot.href="business.html#pilot";prep.append(cv," · ",pilot);box.append(prep);
       }else{
-        box.append(el("h3",null,"Ничего не нашлось"),el("p",null,"Попробуй убрать часть фильтров или поискать в другом городе."));
-        const b=el("button","btn btn-ghost","Сбросить фильтры");b.type="button";b.onclick=resetFilters;box.append(b);
+        box.append(el("h3",null,state.fav?"Нет подходящих избранных вакансий":"По этим условиям вакансий нет"),el("p",null,"Попробуй другой город или посмотри все объявления."));
+        const b=el("button","btn btn-primary","Показать все вакансии");b.type="button";b.onclick=resetFilters;box.append(b);
       }
       list.append(box);
     } else items.forEach(v=>list.append(card(v)));
@@ -99,7 +99,7 @@
 
   function setAge(a){state.age=a;$$("#ageGroup .chip").forEach(x=>x.setAttribute("aria-pressed",+x.dataset.age===a))}
   function resetFilters(){
-    state.q=state.city="";state.remote=false;state.type="";state.fav=false;state.weekend=state.split=state.adult=false;setAge(0);
+    ls.set("nr-city","");state.q=state.city="";state.remote=false;state.type="";state.fav=false;state.weekend=state.split=state.adult=false;setAge(0);
     $$("#typeGroup .chip[data-flag]").forEach(b=>b.setAttribute("aria-pressed","false"));
     $("#q").value="";$("#city").value="";$("#remote").checked=false;
     $$("#typeGroup .chip:not([data-flag])").forEach(b=>b.setAttribute("aria-pressed",b.dataset.type===""&&!b.dataset.fav));
@@ -120,15 +120,20 @@
 
   // ═════════ форма вакансии ═════════
   const sheet=$("#sheet"),err=$("#formErr");
-  function openForm(){ if(!sb){toast("Сайт ещё не подключён к базе");return} err.hidden=true;sheet.hidden=false;$("#f-title").focus() }
+  function ageRate(){
+    const age=$("#f-age").value,rate=$("#ageRate");
+    if(rate)rate.textContent=age?"Размещение бесплатно. Стоимость приёма будет показана в кабинете.":"Выберите минимальный возраст кандидата";
+  }
+  $("#f-age").addEventListener("change",ageRate);
+  function openForm(){ if(!sb){toast("Сайт ещё не подключён к базе");return} if(!ls.get("nr-emp","")){location.href="cabinet.html#post";return}err.hidden=true;ageRate();sheet.hidden=false;$("#f-title").focus() }
   function closeForm(){sheet.hidden=true}
   function chooseForm(){
     const sh=el("div","sheet"),f=el("div","form");
     f.append(el("h2",null,"Что разместить?"));
     const pick=el("div","pick");
-    const a=el("button");a.type="button";a.append(el("b",null,"📄 Обычная вакансия — бесплатно"),el("span",null,"Подработка, стажировка или постоянная работа. Откликаются сами, отклики — в кабинет по ссылке."));
+    const a=el("button");a.type="button";a.append(el("b",null,"📄 Вакансия · публикация бесплатно"),el("span",null,"Подработка, стажировка или постоянная работа. Откликаются сами, отклики — в кабинет по ссылке."));
     a.onclick=()=>{sh.remove();openForm()};
-    const b=el("a","hot");b.href="business.html#shift";b.append(el("b",null,"⚡ Разовая смена под ключ — "+((state.settings.prices||{}).shift??1000).toLocaleString("ru-RU")+" ₽ за выход"),el("span",null,"Подберём человека, подтвердим выход через бота, заменим бесплатно. Разово, на неделю, месяц или свой срок."));
+    const b=el("a","hot");b.href="business.html#shift";b.append(el("b",null,"⚡ Смена под ключ — 500 ₽ для 14–17 лет, 800 ₽ для 18+"),el("span",null,"Подберём человека, подтвердим выход через бота, заменим бесплатно. Разово, на неделю, месяц или свой срок."));
     pick.append(a,b);f.append(pick);
     const row=el("div","row");const c=el("button","btn btn-ghost","Отмена");c.type="button";c.onclick=()=>sh.remove();row.append(c);f.append(row);
     sh.append(f);document.body.append(sh);sh.addEventListener("click",e=>{if(e.target===sh)sh.remove()});
@@ -136,48 +141,42 @@
   $("#openForm").onclick=chooseForm;$("#cancelForm").onclick=closeForm;
   sheet.addEventListener("click",e=>{if(e.target===sheet)closeForm()});
   document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!sheet.hidden)closeForm()});
+  const jobFields=NR.jobFields?.($("#f-pay"),$("#f-city"));
   $("#vacForm").addEventListener("submit",async e=>{
     e.preventDefault();
     if($("#f-website").value)return;
     if(Date.now()-ls.get("nr-last",0)<60000){err.textContent="Подожди минуту перед следующей вакансией.";err.hidden=false;return}
     const v=id=>$(id).value.trim();
+    if(!["14","16","18"].includes($("#f-age").value)){err.hidden=false;err.textContent="Выберите, с какого возраста принимаете на работу.";$("#f-age").focus();return}
+    const job=jobFields?jobFields(err):{pay:v("#f-pay")||null};if(!job)return;
     const exp=new Date(Date.now()+(+$("#f-exp").value)*864e5);
-    const data={title:v("#f-title"),company:v("#f-company")||null,city:v("#f-city")||null,type:$("#f-type").value,age_min:$("#f-adult").checked?18:+$("#f-age").value,adult:$("#f-adult").checked,pay:v("#f-pay")||null,remote:$("#f-remote").checked,weekend:$("#f-weekend").checked,split:$("#f-split").checked,description:v("#f-desc")||null,contact:v("#f-contact"),status:"pending",expires_at:exp.toISOString().slice(0,10)};
-    const miss=[];if(data.title.length<2)miss.push("должность");if(!data.city&&!data.remote)miss.push("город или «удалённо»");if(data.contact.length<3)miss.push("контакт для отклика");
+    const data={title:v("#f-title"),company:v("#f-company")||null,city:v("#f-city")||null,type:$("#f-type").value,age_min:+$("#f-age").value,adult:$("#f-age").value==="18",...job,remote:$("#f-remote").checked,weekend:$("#f-weekend").checked,split:$("#f-split").checked,description:v("#f-desc")||null,contact:v("#f-contact"),status:"pending",expires_at:exp.toISOString().slice(0,10)};
+    const miss=[];if(!/[а-яёa-z]/i.test(data.title)||data.title.length<2)miss.push("должность");if((!data.city&&!data.remote)||(data.city&&!/[а-яёa-z]/i.test(data.city)))miss.push("город или «удалённо»");if(data.contact.length<3)miss.push("контакт для отклика");
     if(miss.length){err.textContent="Заполни: "+miss.join(", ")+".";err.hidden=false;return}
     const btn=$("#submitForm");btn.disabled=true;btn.textContent="Отправляю…";
-    // сначала через submit_vacancy: она возвращает личную ссылку управления (кабинет без регистрации)
-    let mine=null,error=null;
-    {const r=await sb.rpc("submit_vacancy",{p:data});
-     if(!r.error&&r.data&&r.data[0])mine=r.data[0];
-     else if(r.error&&/function|schema cache|PGRST202|404/i.test((r.error.message||"")+(r.error.code||""))){
-       ({error}=await sb.from("vacancies").insert(data));
-       if(error&&/expires_at|column/i.test(error.message||"")){delete data.expires_at;if(!["Проект","Волонтёрство"].includes(data.type)) ({error}=await sb.from("vacancies").insert(data))}
-     } else error=r.error}
+    const {data:submitted,error}=await sb.rpc("nr_site_submit",{t:ls.get("nr-emp",""),p:data});
+    const mine=submitted?.[0];
+    if(error?.message?.includes("login required")){
+      btn.disabled=false;btn.textContent="Отправить на проверку";
+      const login=el("a",null,"Войти в кабинет");login.href="cabinet.html";login.target="_blank";login.rel="noopener";
+      err.textContent="Войдите снова и повторите отправку. ";err.append(login);err.hidden=false;return
+    }
     btn.disabled=false;btn.textContent="Отправить на проверку";
     if(error){err.textContent=state.settings.submissions_open===false||/closed/.test(error.message||"")?"Приём вакансий сейчас закрыт.":/too many/.test(error.message||"")?"Слишком много заявок сразу. Попробуй через 10 минут.":"Не получилось отправить. Проверь интернет и попробуй ещё раз.";err.hidden=false;return}
     ls.set("nr-last",Date.now());
     closeForm();$("#vacForm").reset();
     if(mine){
       const my=ls.get("nr-my",[]);my.unshift({id:mine.id,k:mine.manage_key,t:data.title,at:Date.now()});ls.set("nr-my",my.slice(0,30));
-      // вошёл в кабинет работодателя — вакансия сразу привязывается к аккаунту
-      {const t=ls.get("nr-emp","");if(t)sb.rpc("emp_claim",{t,vid:mine.id,k:mine.manage_key}).then(()=>{},()=>{})}
-      manageDialog(mine.id,mine.manage_key,data.title);
+      manageDialog(mine.id,mine.manage_key,data.title,data.age_min);
     } else toast("Отправлено. Вакансия появится после проверки");
   });
 
-  function manageDialog(id,key,title){
+  function manageDialog(id,key,title,minAge){
     const url=new URL("cabinet.html#v="+id+"."+key,location.href).href;
     const sh=el("div","sheet"),f=el("div","form");
-    f.append(el("h2",null,"Вакансия отправлена ✅"),el("p","hint full","«"+title+"» появится на сайте после проверки модератором — обычно в течение дня."),
-      el("p","full","Это твоя личная ссылка для управления вакансией: посмотреть статус и отклики, продлить, исправить или закрыть. Сохрани её — она работает без регистрации, и восстановить её нельзя."));
-    const box=el("div","field full");const inp=document.createElement("input");inp.readOnly=true;inp.value=url;inp.onclick=()=>inp.select();box.append(inp);f.append(box);
-    {const pr=(state.settings.prices||{}).shift||1000;
-     const nu=el("a","biz-strip");nu.href="business.html#shift";nu.style.textDecoration="none";nu.style.margin="4px 0 0";
-     nu.append(el("span",null,"⚡ Нужен человек на конкретные дни? Закажите смену под ключ: найдём, подтвердим выход, заменим бесплатно. "+pr.toLocaleString("ru-RU")+" ₽ за выход, и только когда человек подтверждён."),el("span","go","Заказать смену →"));
-     f.append(nu)}
+    f.append(el("h2",null,"На проверке"),el("p","full","«"+title+"» отправлена модератору. После проверки разместим вакансию бесплатно на 30 дней.")); 
     const row=el("div","row");const cp=el("button","btn btn-primary","Скопировать ссылку");cp.type="button";cp.onclick=()=>NR.copy(url);
-    const go=el("a","btn btn-ghost","Открыть кабинет");go.href=url;go.style.textDecoration="none";
+    const go=el("a","btn btn-ghost","Открыть кабинет");go.href="cabinet.html#vac";go.style.textDecoration="none";
     const ok=el("button","btn btn-ghost","Готово");ok.type="button";ok.onclick=()=>sh.remove();row.append(cp,go,ok);f.append(row);
     sh.append(f);document.body.append(sh);sh.addEventListener("click",e=>{if(e.target===sh)sh.remove()});
   }
@@ -185,18 +184,18 @@
   // ═════════ загрузка ═════════
   function applySettings(s){
     state.settings=s||{};
-    if(s.tagline)$("#tagline").textContent=s.tagline;
+    
     const bn=$("#banner");if(s.banner_on&&s.banner){bn.textContent=s.banner;bn.hidden=false}else bn.hidden=true;
     if(s.submissions_open===false)$("#openForm").hidden=true;
     if(s.prices&&+s.prices.shift>=0)$$("[data-price=shift]").forEach(e=>e.textContent=(+s.prices.shift).toLocaleString("ru-RU"));
   }
   async function load(){
-    if(!sb){state.ready=true;render();refreshMeta("Сайт ещё не подключён к базе");return}
+    if(!sb){state.failed=true;state.ready=true;render();refreshMeta("Сайт ещё не подключён к базе");return}
     NR.settings().then(s=>{applySettings(s);render();refreshMeta()});
     const timer=setTimeout(()=>{if(!state.ready)refreshMeta("Не удаётся загрузить вакансии. Проверь интернет.")},10000);
     const base="id,created_at,title,company,city,type,age_min,pay,remote,description,contact";
     const q=cols=>sb.from("vacancies").select(cols).eq("status","approved").or("expires_at.is.null,expires_at.gte."+today()).order("created_at",{ascending:false}).limit(500);
-    let {data,error}=await q(base+",pinned,pinned_until,verified,expires_at,employer_id,weekend,split,adult,urgent_pay,urgent_until");   // шаг 31
+    let {data,error}=await q(base+",pinned,pinned_until,verified,expires_at,employer_id,weekend,split,adult,urgent_pay,urgent_until,work_address,lat,lng");   // шаг 31
     if(error)({data,error}=await q(base+",pinned,pinned_until,verified,expires_at,employer_id,weekend,split,adult"));
     if(error)({data,error}=await q(base+",pinned,pinned_until,verified,expires_at,employer_id,weekend,split"));   // база без migration-20
     if(error)({data,error}=await q(base+",pinned,pinned_until,verified,expires_at,employer_id"));
@@ -204,9 +203,9 @@
     if(error)({data,error}=await q(base+",pinned,verified,expires_at"));
     if(error)({data,error}=await sb.from("vacancies").select(base).eq("status","approved").order("created_at",{ascending:false}).limit(500));
     clearTimeout(timer);state.ready=true;
-    if(error){render();refreshMeta("Вакансии сейчас недоступны");return}
+    if(error){state.failed=true;render();refreshMeta("Вакансии сейчас недоступны");return}
     // платное закрепление действует до pinned_until
-    state.items=(data||[]).map(v=>{if(v.pinned&&v.pinned_until&&new Date(v.pinned_until)<new Date())v.pinned=false;return v});render();refreshMeta();
+    state.items=(data||[]).filter(v=>!/^\s*\d+\s*$/.test(v.title)).map(v=>{if(v.pinned&&v.pinned_until&&new Date(v.pinned_until)<new Date())v.pinned=false;return v});render();refreshMeta();
     // шаг 31: рейтинг компаний по одобренным отзывам (база без шага 31 — просто без звёзд)
     sb.rpc("company_ratings").then(({data:rs})=>{if(rs&&rs.length){state.ratings={};rs.forEach(r=>state.ratings[r.company]=r);render()}});
   }
@@ -228,7 +227,7 @@
     if(o){Mascot.flash("alert",900);Mascot.wake();showView("chat");$("#droneBadge").hidden=true;renderChat();resumeWaiting();if(ls.get("nr-voice","")==="")$("#voicePick").hidden=false;else $("#voicePick").hidden=true}
     else stopSpeak();
   }
-  $("#modeOff").onclick=()=>setMode("off");$("#modeNewi").onclick=()=>setMode("newi",false,true);
+  $("#modeOff").onclick=()=>setMode("off");$("#modeNewi").onclick=()=>setMode("newi",true);
   $("#drone").onclick=()=>openPanel(!panelOpen);$("#newiClose").onclick=()=>openPanel(false);
   // стартовый выбор режима
   $("#gOff").onclick=()=>{ls.set("nr-chosen",1);$("#gate").hidden=true;setMode("off")};
@@ -308,16 +307,18 @@
   }
   const say=(text,links,face)=>{if(face!==undefined||!pendingFace)pendingFace=face||null;push({who:"nw",text,links})};
 
-  const RIGHTS="По Трудовому кодексу работать можно с 14 лет — лёгкий труд в свободное от учёбы время.\n• 14–15 лет: нужно согласие родителя и органа опеки; до 24 ч в неделю, во время учёбы — до 12 ч.\n• 16–17 лет: можно без согласия; до 35 ч в неделю, во время учёбы — до 17,5 ч.\n• До 18 нельзя: ночью, сверхурочно, в выходные, на вредной работе, с алкоголем и табаком.\n• Перед работой — бесплатный медосмотр, испытательный срок не ставят, отпуск 31 день.";
+  const RIGHTS = "Лёгкая работа с 14 лет не должна мешать учёбе. В 14 лет смена до 4 ч, в 15 лет до 5 ч, в 16–17 лет до 7 ч. В неделю до 16 лет максимум 24 ч, в 16–17 лет до 35 ч. Для школьников и студентов СПО, совмещающих работу с учёбой в учебном году, лимиты ниже. До 16 лет это 2,5 ч в день и 12 ч в неделю, в 16–17 лет — 4 ч и 17,5 ч. Ст. 92 и 94 ТК РФ.";
   const SCAM="Как не попасть на обман:\n• Не плати за обучение, форму или «бронь» вакансии.\n• Не отдавай паспорт и банковскую карту.\n• Не оформляй карты «на себя» и не переводи чужие деньги — это дропперство, уголовная статья.\n• «Курьер документов», «закладки», «лёгкие деньги за час» — почти всегда преступление.\nСомневаешься в вакансии — нажми «Пожаловаться» под ней, модератор проверит.";
   const RESUME="Резюме для первой работы — на полстраницы:\n1. Имя, возраст, город, контакт.\n2. Чего хочешь: «подработка по выходным, курьер или бариста».\n3. Учёба: школа, класс.\n4. Опыт: волонтёрство, помощь на мероприятиях, кружки, олимпиады — всё считается.\n5. Навыки: общительность, ответственность, компьютер, языки.\nПодробнее с примером — в гиде.";
   // ── готовые ответы про сайт и права (без обращения к серверу и телефону): текст взят из guide.html и about.html
-  const DOCS="Для устройства понадобятся:\n• паспорт;\n• СНИЛС (номер можно посмотреть на Госуслугах);\n• медицинское заключение — направление даёт работодатель, медосмотр за его счёт;\n• для 14–15 лет — письменное согласие одного из родителей и органа опеки и попечительства;\n• банковская карта на твоё имя для зарплаты (свою карту никому не передавай).\nТрудовая книжка сейчас электронная, бумажную заводить не обязательно.";
+
+  const DOCS = "Для трудового договора подготовь паспорт и сведения о СНИЛС, если он есть. До 18 лет предварительный медосмотр оплачивает работодатель. В 14 лет для лёгкого труда нужно письменное согласие одного из родителей или попечителя. В 15 лет условия зависят от образования. С 16 лет по общему правилу согласие не требуется. Для детей-сирот и детей без попечения родителей действуют особые правила (ст. 63 ТК РФ).";
   const HELP="Если что-то не так:\n• не платят или нарушают права — Государственная инспекция труда, сайт онлайнинспекция.рф;\n• трудно, страшно, давят — детский телефон доверия 8-800-2000-122, бесплатно;\n• втягивают в дропперство или закладки — полиция, 102 или 112, и расскажи взрослым, которым доверяешь.\nПодозрительную вакансию на сайте отправь модератору кнопкой «Пожаловаться».";
-  const CONSENT="Если тебе 14–15 лет, нужно письменное согласие одного из родителей и органа опеки и попечительства (с заявлением в опеку идёт родитель). С 16 лет согласие родителей не нужно. Готовый бланк можно заполнить и распечатать — родитель подпишет.";
-  const EMP="Вакансию работодатель добавляет через форму «Добавить вакансию» — перед публикацией её проверяет модератор. Правила: работа законная и подходит по возрасту (для 14–17 лет — только то, что разрешает Трудовой кодекс); нельзя брать с соискателя деньги за обучение, форму, медкнижку или «бронь»; нельзя предлагать работу с переводом чужих денег, оформлением карт, «курьерскими документами», закладками, алкоголем, табаком и вейпами для несовершеннолетних; указывай реальную оплату, график и рабочий контакт. Вакансия снимается сама, когда истекает выбранный срок.";
+
+  const CONSENT = "В 14 лет для лёгкого труда нужно письменное согласие одного из родителей или попечителя. В 15 лет условия зависят от образования. С 16 лет по общему правилу согласие не требуется. Для детей-сирот и детей без попечения родителей действуют особые правила (ст. 63 ТК РФ).";
+  const EMP="Публикация на 30 дней бесплатна после проверки. За принятого через кабинет кандидата на разовую или временную работу — 500 ₽ в возрасте 14–17 лет и 800 ₽ с 18 лет. Стажировка или постоянная работа — 1 000 ₽. Для соискателей всё бесплатно. Работодатель выбирает кандидата в кабинете. Для подбора на смену есть отдельная услуга в Саратове.";
   const PRIV="Имя в чате с Newi мы не спрашиваем: вопрос связан только со случайным номером, который хранится в твоём браузере. Избранное, город, переписка с Newi и черновик резюме хранятся только у тебя в браузере — их можно удалить, очистив данные сайта. Чтобы снять свою вакансию или удалить данные, напиши нам — сделаем в течение 10 рабочих дней.";
-  const ABOUT="New.работа — бесплатный сайт вакансий для молодёжи от 14 лет: подработка, стажировки, проекты и волонтёрство по всей России и удалённо. Каждую вакансию перед публикацией проверяет модератор. Делает молодёжная команда из Саратова. Ответы Newi — подсказки, а не юридическая консультация.";
+  const ABOUT="New.работа — сайт вакансий для молодёжи от 14 лет: подработка, стажировки, проекты и волонтёрство по всей России и удалённо. Каждую вакансию перед публикацией проверяет модератор. Делает молодёжная команда из Саратова. Ответы Newi — подсказки, а не юридическая консультация.";
   const FAQ_KEYS=new Set(["docs","help","consent","emp","priv","about"]);
 
   // ── тренажёр собеседования: вопросы и что в ответе хорошо
@@ -417,9 +418,10 @@
   $("#askForm").addEventListener("submit",e=>{e.preventDefault();const i=$("#askInput");userSays(i.value);i.value=""});
 
   if(location.hash==="#add"){ls.set("nr-chosen",1);setMode(ls.get("nr-mode","off"));setTimeout(openForm,300)}
-  if(location.hash==="#post"){ls.set("nr-chosen",1);setMode(ls.get("nr-mode","off"));setTimeout(chooseForm,300)}
+  else if(location.hash==="#post"){ls.set("nr-chosen",1);setMode(ls.get("nr-mode","off"));setTimeout(chooseForm,300)}
   else if(location.hash==="#newi"){ls.set("nr-chosen",1);setMode("newi",true)}
   else if(ls.get("nr-chosen",0)){setMode(ls.get("nr-mode","off"))}
   else{setMode("off");$("#gate").hidden=false}
   load();
 })();
+
